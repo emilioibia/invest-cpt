@@ -1,0 +1,69 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "brand": {
+    "name": "Bclean Invest",
+    "wordmark": "Bclean",
+    "tagline": "INVEST",
+    "positioning": "Investir em cripto com a simplicidade de uma conversa."
+  },
+  "color": {
+    "surface": {
+      "obsidian": { "$value": "#010409", "$type": "color", "$description": "Fundo principal (Canvas)" },
+      "carbon": { "$value": "#0D1117", "$type": "color", "$description": "Cartões, painéis e barra lateral" },
+      "graphite": { "$value": "#161B22", "$type": "color", "$description": "Superfícies elevadas, cabeçalhos e inputs" },
+      "hover": { "$value": "#21262D", "$type": "color", "$description": "Hover e divisórias sutis" },
+      "border": { "$value": "#30363D", "$type": "color", "$description": "Bordas estruturais hairline (1px)" }
+    },
+    "ink": {
+      "primary": { "$value": "#F0F6FC", "$type": "color", "$description": "Texto principal branco de alto contraste" },
+      "secondary": { "$value": "#C9D1D9", "$type": "color", "$description": "Corpo de texto e descrições" },
+      "muted": { "$value": "#8B949E", "$type": "color", "$description": "Legendas, rótulos e metadados" }
+    },
+    "accent": {
+      "green": {
+        "solid": { "$value": "#238636", "$type": "color", "$description": "Botão primário e borda de pílula verde" },
+        "hover": { "$value": "#2EA043", "$type": "color", "$description": "Hover do botão primário verde" },
+        "bright": { "$value": "#3FB950", "$type": "color", "$description": "Texto positivo, metas de lucro (+10%) e pílulas ativas" },
+        "tint": { "$value": "rgba(46, 160, 67, 0.12)", "$type": "color", "$description": "Fundo suave verde em cartões e alertas" }
+      },
+      "blue": {
+        "solid": { "$value": "#1F6FEB", "$type": "color", "$description": "Contorno de pílula azul, foco e destaques" },
+        "hover": { "$value": "#388BFD", "$type": "color", "$description": "Hover de ação azul" },
+        "bright": { "$value": "#58A6FF", "$type": "color", "$description": "Texto azul, kickers, links, modo voz e badges informativos" },
+        "tint": { "$value": "rgba(56, 139, 253, 0.12)", "$type": "color", "$description": "Fundo suave azul em mensagens do usuário e abas ativas" }
+      }
+    },
+    "semantic": {
+      "crimson": {
+        "bright": { "$value": "#F85149", "$type": "color", "$description": "Limite de proteção (-5%) e alertas críticos" },
+        "solid": { "$value": "#DA3633", "$type": "color", "$description": "Ações destrutivas" },
+        "tint": { "$value": "rgba(248, 81, 73, 0.12)", "$type": "color", "$description": "Fundo suave de alerta crítico" }
+      },
+      "amber": {
+        "bright": { "$value": "#D29922", "$type": "color", "$description": "Modo simulação e avisos de atenção" },
+        "tint": { "$value": "rgba(210, 153, 34, 0.12)", "$type": "color", "$description": "Fundo suave de aviso" }
+      }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "sans": { "$value": "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif", "$type": "fontFamily" },
+      "mono": { "$value": "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace", "$type": "fontFamily" }
+    },
+    "wordmark": {
+      "text": "Bclean",
+      "fontWeight": 700,
+      "letterSpacing": "-0.03em",
+      "taglineText": "INVEST",
+      "taglineFontWeight": 600,
+      "taglineLetterSpacing": "0.28em"
+    }
+  },
+  "radius": {
+    "sm": { "$value": "6px", "$type": "dimension" },
+    "md": { "$value": "10px", "$type": "dimension" },
+    "lg": { "$value": "14px", "$type": "dimension" },
+    "xl": { "$value": "18px", "$type": "dimension" },
+    "pill": { "$value": "9999px", "$type": "dimension" }
+  }
+}

@@ -732,6 +732,7 @@ export default function LandingPage() {
             <a href="#como-funciona">Como funciona</a>
             <a href="#planos">Planos</a>
             <a href="#seguranca">Segurança</a>
+            <Link href="/brand">Identidade Visual</Link>
             <Link href="/auth">Entrar</Link>
             <Link href="/admin" id="footer-admin-link" style={{ color: "var(--ink-muted)" }}>
               Área Administrativa
