@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cleanb
+      POSTGRES_PASSWORD: cleanb_secret_change_me
+      POSTGRES_DB: clean_b_invest
+    volumes:
+      - cleanb_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cleanb -d clean_b_invest"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg2://cleanb:cleanb_secret_change_me@db:5432/clean_b_invest
+    ports:
+      - "8000:8000"
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    restart: unless-stopped
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+    environment:
+      BACKEND_INTERNAL_URL: http://backend:8000
+    command: sh -c "npm install && npm run build && npm run start"
+    ports:
+      - "3000:3000"
+
+volumes:
+  cleanb_pgdata:

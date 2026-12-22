@@ -1,0 +1,1 @@
+"""Isolated administrative console routes."""
