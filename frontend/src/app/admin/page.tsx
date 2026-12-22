@@ -284,13 +284,17 @@ export default function AdminPage() {
       <div className="admin-shell">
         <header className="admin-topbar">
           <BrandMark variant="dark" subtitle="Painel Administrativo Isolado" />
-          <Link href="/" style={{ fontSize: 13, color: "#CBD5E1" }}>
+          <Link href="/" style={{ fontSize: 13, color: "var(--ink-secondary)" }}>
             Voltar ao site principal
           </Link>
         </header>
 
         <main className="auth-main">
           <div className="auth-card">
+            <span className="badge badge--blue" style={{ marginBottom: 12 }}>
+              <Lock size={12} />
+              Console Isolado
+            </span>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
               <Shield size={20} color="#58A6FF" />
               <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Bclean Admin</h1>
@@ -423,7 +427,7 @@ export default function AdminPage() {
           >
             <RefreshCw size={15} />
           </button>
-          <span style={{ fontSize: 12.5, color: "#CBD5E1" }}>{adminUser.email}</span>
+          <span style={{ fontSize: 12.5, color: "var(--ink-secondary)" }}>{adminUser.email}</span>
           <button
             type="button"
             id="admin-logout-btn"
@@ -470,7 +474,7 @@ export default function AdminPage() {
 
               <div className="stat-card">
                 <div className="stat-card__label">MRR Estimado (R$)</div>
-                <div className="stat-card__value mono" style={{ color: "var(--accent-emerald)" }}>
+                <div className="stat-card__value mono" style={{ color: "var(--accent-emerald-text)" }}>
                   {formatBRL(overview?.mrr_brl ?? 0)}
                 </div>
                 <div className="stat-card__foot">Receita mensal recorrente ativa</div>
@@ -529,7 +533,7 @@ export default function AdminPage() {
                 <div style={{ position: "relative", flex: "1 1 260px" }}>
                   <Search
                     size={15}
-                    color="#64748B"
+                    color="var(--ink-muted)"
                     style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}
                   />
                   <input

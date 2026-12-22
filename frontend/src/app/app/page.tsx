@@ -374,7 +374,7 @@ function ClientWorkspaceInner() {
     profile.trading_mode === "live"
       ? "badge--emerald"
       : profile.trading_mode === "testnet"
-      ? "badge--slate"
+      ? "badge--blue"
       : "badge--amber";
 
   const cardContext = {
@@ -391,7 +391,7 @@ function ClientWorkspaceInner() {
         aria-label="Navegação lateral"
       >
         <div className="app-sidebar__head">
-          <BrandMark size={24} />
+          <BrandMark size={28} />
           <button
             type="button"
             className="btn btn--ghost btn--icon"

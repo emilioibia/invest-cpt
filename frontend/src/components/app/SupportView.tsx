@@ -203,7 +203,7 @@ export function SupportView() {
           <div className="ticket-list">
             {tickets.length === 0 ? (
               <div className="panel" style={{ textAlign: "center", padding: "32px 16px" }}>
-                <LifeBuoy size={24} color="#64748B" style={{ marginBottom: 8 }} />
+                <LifeBuoy size={24} color="var(--ink-muted)" style={{ marginBottom: 8 }} />
                 <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
                   Nenhum chamado aberto
                 </div>

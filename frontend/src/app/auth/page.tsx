@@ -107,13 +107,13 @@ function AuthFormInner() {
             </h1>
             <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-secondary)" }}>
               {mode === "login"
-                ? "Entre para conversar com seu assistente e acompanhar suas cestas OCO."
-                : "Comece no Simulador Paper com 1.000 USDT virtuais e proteção 2:1."}
+                ? "Entre para conversar com seu assistente e acompanhar seus investimentos protegidos."
+                : "Comece no modo simulação gratuito e experimente antes de investir de verdade."}
             </p>
           </div>
 
           {selectedPlan && PLAN_LABELS[selectedPlan] ? (
-            <div className="alert alert--emerald" style={{ marginBottom: 18 }}>
+            <div className="alert alert--blue" style={{ marginBottom: 18 }}>
               <ShieldCheck size={17} style={{ flexShrink: 0, marginTop: 1 }} />
               <span>
                 Plano selecionado: <strong>{PLAN_LABELS[selectedPlan]}</strong> — você poderá
@@ -237,9 +237,9 @@ function AuthFormInner() {
                   onChange={(e) => setAcceptedRisk(e.target.checked)}
                 />
                 <span>
-                  Declaro estar ciente de que criptoativos envolvem risco de mercado e que a Clean
-                  B Invest atua exclusivamente como ferramenta de execução assistida sem custódia,
-                  exigindo minha aprovação individual antes de cada ordem.
+                  Declaro estar ciente de que criptoativos envolvem risco de mercado e que a
+                  Bclean Invest atua exclusivamente como ferramenta de apoio sem custódia,
+                  exigindo minha aprovação individual antes de cada operação.
                 </span>
               </label>
             ) : null}
@@ -271,7 +271,7 @@ function AuthFormInner() {
             }}
           >
             <Lock size={14} color="#3FB950" />
-            <span>Sessão criptografada • Cofre AES-256-GCM isolado por cliente</span>
+            <span>Sessão protegida • Cofre criptografado exclusivo por conta</span>
           </div>
         </div>
       </main>

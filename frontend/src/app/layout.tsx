@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -20,6 +20,10 @@ export const metadata: Metadata = {
   title: "Bclean Invest — Investir em cripto com a simplicidade de uma conversa",
   description:
     "Converse por texto ou voz com nossa IA para analisar oportunidades em criptomoedas, aprender no seu ritmo e proteger cada investimento com sua aprovação.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#010409",
 };
 
 export default function RootLayout({
