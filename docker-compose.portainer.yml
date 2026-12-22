@@ -1,0 +1,86 @@
+services:
+  bclean-db:
+    image: postgres:16-alpine
+    container_name: bclean-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bclean}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bclean_change_me_now}
+      POSTGRES_DB: ${POSTGRES_DB:-bclean_invest}
+    volumes:
+      - bclean_pgdata:/var/lib/postgresql/data
+    networks:
+      - bclean_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-bclean} -d $${POSTGRES_DB:-bclean_invest}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  bclean-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bclean-backend
+    restart: unless-stopped
+    depends_on:
+      bclean-db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-bclean}:${POSTGRES_PASSWORD:-bclean_change_me_now}@bclean-db:5432/${POSTGRES_DB:-bclean_invest}
+      SECRET_KEY: ${SECRET_KEY:-replace-with-64-hex-jwt-secret-key-before-production-use}
+      VAULT_MASTER_KEY: ${VAULT_MASTER_KEY:-replace-with-64-hex-vault-master-key-before-production}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      BINANCE_BASE_URL: ${BINANCE_BASE_URL:-https://api.binance.com}
+      BINANCE_TESTNET_URL: ${BINANCE_TESTNET_URL:-https://testnet.binance.vision}
+      MERCADO_PAGO_ACCESS_TOKEN: ${MERCADO_PAGO_ACCESS_TOKEN:-}
+      MERCADO_PAGO_PUBLIC_KEY: ${MERCADO_PAGO_PUBLIC_KEY:-}
+      MERCADO_PAGO_WEBHOOK_SECRET: ${MERCADO_PAGO_WEBHOOK_SECRET:-replace-with-mp-webhook-secret}
+      ALLOW_SANDBOX_PAYMENTS: ${ALLOW_SANDBOX_PAYMENTS:-true}
+      ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-admin@bcleaninvest.com}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-BcleanAdmin!2026}
+      FRONTEND_URL: ${FRONTEND_URL:-http://52.69.215.166:3100}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://52.69.215.166:3100,http://localhost:3100}
+    networks:
+      - bclean_net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  bclean-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        BACKEND_INTERNAL_URL: http://bclean-backend:8000
+        NEXT_PUBLIC_API_URL: ""
+    container_name: bclean-frontend
+    restart: unless-stopped
+    depends_on:
+      bclean-backend:
+        condition: service_healthy
+    environment:
+      BACKEND_INTERNAL_URL: http://bclean-backend:8000
+      NEXT_PUBLIC_API_URL: ""
+    ports:
+      - "${BCLEAN_PORT:-3100}:3000"
+    networks:
+      - bclean_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+networks:
+  bclean_net:
+    driver: bridge
+
+volumes:
+  bclean_pgdata:

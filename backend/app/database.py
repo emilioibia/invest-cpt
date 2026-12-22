@@ -13,7 +13,12 @@ def _build_engine(database_url: str):
     connect_args = {}
     if database_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
-    eng = create_engine(database_url, connect_args=connect_args, future=True)
+    eng = create_engine(
+        database_url,
+        connect_args=connect_args,
+        pool_pre_ping=True,
+        future=True,
+    )
 
     if database_url.startswith("sqlite"):
         @event.listens_for(eng, "connect")

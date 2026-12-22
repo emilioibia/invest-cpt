@@ -1,47 +1,50 @@
 services:
-  db:
+  bclean-db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: cleanb
-      POSTGRES_PASSWORD: cleanb_secret_change_me
-      POSTGRES_DB: clean_b_invest
+      POSTGRES_USER: ${POSTGRES_USER:-bclean}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bclean_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-bclean_invest}
     volumes:
-      - cleanb_pgdata:/var/lib/postgresql/data
+      - bclean_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cleanb -d clean_b_invest"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-bclean} -d $${POSTGRES_DB:-bclean_invest}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  backend:
+  bclean-backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
-      db:
+      bclean-db:
         condition: service_healthy
     env_file:
       - .env.example
     environment:
-      DATABASE_URL: postgresql+psycopg2://cleanb:cleanb_secret_change_me@db:5432/clean_b_invest
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-bclean}:${POSTGRES_PASSWORD:-bclean_dev_password}@bclean-db:5432/${POSTGRES_DB:-bclean_invest}
     ports:
       - "8000:8000"
 
-  frontend:
-    image: node:22-alpine
-    working_dir: /app
+  bclean-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        BACKEND_INTERNAL_URL: http://bclean-backend:8000
+        NEXT_PUBLIC_API_URL: ""
     restart: unless-stopped
     depends_on:
-      - backend
-    volumes:
-      - ./frontend:/app
+      bclean-backend:
+        condition: service_healthy
     environment:
-      BACKEND_INTERNAL_URL: http://backend:8000
-    command: sh -c "npm install && npm run build && npm run start"
+      BACKEND_INTERNAL_URL: http://bclean-backend:8000
+      NEXT_PUBLIC_API_URL: ""
     ports:
-      - "3000:3000"
+      - "${BCLEAN_PORT:-3000}:3000"
 
 volumes:
-  cleanb_pgdata:
+  bclean_pgdata:

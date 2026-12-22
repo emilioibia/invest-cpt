@@ -62,7 +62,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health", tags=["system"])
     def health():
-        return {"status": "ok", "service": "clean-b-invest", "order_authorized_default": False}
+        return {"status": "ok", "service": "bclean-invest", "order_authorized_default": False}
 
     return app
 
