@@ -91,7 +91,7 @@ export default function LandingPage() {
       {/* Top Navigation */}
       <header className="lp-nav">
         <div className="lp-container lp-nav__inner">
-          <Link href="/" aria-label="B Clean Invest Início">
+          <Link href="/" aria-label="Bclean Invest Início">
             <BrandMark />
           </Link>
 
@@ -170,7 +170,7 @@ export default function LandingPage() {
                   height={17}
                   style={{ display: "block", objectFit: "contain" }}
                 />
-                <span>Assistente B Clean</span>
+                <span>Assistente Bclean</span>
               </div>
               <span className="badge badge--emerald">Texto ou Voz</span>
             </div>
@@ -726,7 +726,7 @@ export default function LandingPage() {
         <div className="lp-container lp-footer__inner">
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <BrandMark size={24} />
-            <span>© 2026 B Clean Invest. Investir em cripto com simplicidade.</span>
+            <span>© 2026 Bclean Invest. Investir em cripto com simplicidade.</span>
           </div>
           <div className="lp-footer__links">
             <a href="#como-funciona">Como funciona</a>

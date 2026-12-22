@@ -1,5 +1,5 @@
 /* ============================================================================
- * B Clean Invest — Design System
+ * Bclean Invest — Design System
  * Swiss Banking clarity meets ChatGPT simplicity (Light-first Vanilla CSS)
  * ========================================================================== */
 
@@ -129,14 +129,24 @@ button {
 .brand-mark__wordmark {
   display: flex;
   flex-direction: column;
-  line-height: 1.05;
+  line-height: 1.02;
+}
+
+.brand-mark__wordmark--stacked {
+  align-items: center;
+  text-align: center;
 }
 
 .brand-mark__title {
-  font-size: 15.5px;
+  font-size: 19px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: -0.03em;
   color: var(--ink-primary);
+}
+
+.brand-mark__title--stacked {
+  font-size: 28px;
+  letter-spacing: -0.035em;
 }
 
 .brand-mark--dark .brand-mark__title {
@@ -149,6 +159,12 @@ button {
   letter-spacing: 0.28em;
   color: var(--ink-muted);
   margin-top: 2px;
+}
+
+.brand-mark__tagline--stacked {
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  margin-top: 3px;
 }
 
 .brand-mark--dark .brand-mark__tagline {

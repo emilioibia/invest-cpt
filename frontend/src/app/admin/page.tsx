@@ -293,7 +293,7 @@ export default function AdminPage() {
           <div className="auth-card">
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
               <Shield size={20} color="#0F172A" />
-              <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>B Clean Admin</h1>
+              <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Bclean Admin</h1>
             </div>
             <p style={{ margin: "0 0 20px", fontSize: 13.5, color: "var(--ink-secondary)" }}>
               Autenticação exclusiva para operadores. Sessão completamente separada das contas de
@@ -785,7 +785,7 @@ export default function AdminPage() {
                           }`}
                         >
                           <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 4, opacity: 0.75 }}>
-                            {m.sender_role === "admin" ? "Admin B Clean" : "Cliente"} •{" "}
+                            {m.sender_role === "admin" ? "Admin Bclean" : "Cliente"} •{" "}
                             {formatDateTime(m.created_at)}
                           </div>
                           {m.body}

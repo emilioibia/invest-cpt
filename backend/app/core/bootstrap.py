@@ -86,7 +86,7 @@ def ensure_admin_user(db: Session) -> User:
     if not admin:
         admin = User(
             email=settings.admin_bootstrap_email,
-            full_name="Administrador B Clean",
+            full_name="Administrador Bclean",
             password_hash=hash_password(settings.admin_bootstrap_password),
             role="admin",
             is_active=True,

@@ -347,7 +347,7 @@ function ClientWorkspaceInner() {
           fontSize: 14,
         }}
       >
-        Carregando seu ambiente B Clean Invest...
+        Carregando seu ambiente Bclean Invest...
       </div>
     );
   }
@@ -592,7 +592,7 @@ function ClientWorkspaceInner() {
             )}
             <h1 className="app-header__title">
               {activeTab === "chat"
-                ? "Assistente B Clean"
+                ? "Assistente Bclean"
                 : activeTab === "baskets"
                 ? "Minhas Cestas"
                 : activeTab === "vault"
@@ -862,7 +862,7 @@ export default function AppPage() {
             color: "var(--ink-muted)",
           }}
         >
-          Inicializando B Clean Invest...
+          Inicializando Bclean Invest...
         </div>
       }
     >

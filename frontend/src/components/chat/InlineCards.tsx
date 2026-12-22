@@ -668,7 +668,7 @@ export function DidacticTipCard({ payload }: { payload: Record<string, unknown> 
             color: "var(--ink-primary)",
           }}
         >
-          <strong>Na prática da B Clean:</strong> {example}
+          <strong>Na prática da Bclean:</strong> {example}
         </div>
       ) : null}
     </div>

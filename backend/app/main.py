@@ -40,7 +40,7 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="B Clean Invest API",
+        title="Bclean Invest API",
         version="1.0.0",
         description="Plataforma conversacional de análise e execução assistida em criptomoedas com IA.",
         lifespan=lifespan,

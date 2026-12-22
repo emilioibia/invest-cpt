@@ -380,7 +380,7 @@ export function VaultSettingsView({ profile, onRefresh }: VaultSettingsViewProps
                   setLlmMode(e.target.value as "platform_credits" | "byok_gemini")
                 }
               >
-                <option value="platform_credits">Créditos da Plataforma B Clean</option>
+                <option value="platform_credits">Créditos da Plataforma Bclean</option>
                 <option value="byok_gemini">Minha Chave Gemini (BYOK)</option>
               </select>
             </div>

@@ -17,7 +17,7 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "B Clean Invest — Investir em cripto com a simplicidade de uma conversa",
+  title: "Bclean Invest — Investir em cripto com a simplicidade de uma conversa",
   description:
     "Converse por texto ou voz com nossa IA para analisar oportunidades em criptomoedas, aprender no seu ritmo e proteger cada investimento com sua aprovação.",
 };

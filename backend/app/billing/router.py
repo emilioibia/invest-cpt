@@ -238,7 +238,7 @@ def subscribe_plan(
             exp_year=payload.expiration_year,
             security_code=payload.security_code,
             payer_email=current_user.email,
-            description=f"Assinatura B Clean Invest — {plan.name}",
+            description=f"Assinatura Bclean Invest — {plan.name}",
             payer_doc_number=payload.payer_doc_number,
         )
     except PaymentError as exc:
@@ -388,7 +388,7 @@ def topup_llm_credits(
             exp_year=payload.expiration_year,
             security_code=payload.security_code,
             payer_email=current_user.email,
-            description=f"Recarga de créditos IA B Clean Invest — R$ {amount_brl:.2f}",
+            description=f"Recarga de créditos IA Bclean Invest — R$ {amount_brl:.2f}",
         )
     except PaymentError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc

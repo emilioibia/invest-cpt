@@ -111,7 +111,7 @@ export function SupportView() {
           <div>
             <h1 className="subview-title">Central de Suporte</h1>
             <p className="subview-sub">
-              Converse diretamente com a equipe B Clean Invest sobre sua conta, chaves API ou planos.
+              Converse diretamente com a equipe Bclean Invest sobre sua conta, chaves API ou planos.
             </p>
           </div>
           <button
@@ -286,7 +286,7 @@ export function SupportView() {
                             opacity: 0.75,
                           }}
                         >
-                          {m.sender_role === "admin" ? "Equipe B Clean" : "Você"} •{" "}
+                          {m.sender_role === "admin" ? "Equipe Bclean" : "Você"} •{" "}
                           {formatDateTime(m.created_at)}
                         </div>
                         {m.body}

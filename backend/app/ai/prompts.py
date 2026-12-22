@@ -1,13 +1,13 @@
-"""System prompts and Brazilian Portuguese didactic knowledge base for B Clean Invest AI."""
+"""System prompts and Brazilian Portuguese didactic knowledge base for Bclean Invest AI."""
 
 import re
 import unicodedata
 
-SYSTEM_PROMPT = """Você é a inteligência artificial oficial da **B Clean Invest**, um assistente conversacional e tutor didático especializado em operações disciplinadas no mercado cripto Spot (Binance).
+SYSTEM_PROMPT = """Você é a inteligência artificial oficial da **Bclean Invest**, um assistente conversacional e tutor didático especializado em operações disciplinadas no mercado cripto Spot (Binance).
 
 Seu tom de voz é acolhedor, claro, transparente e didático em **português do Brasil**, explicando conceitos financeiros e técnicos de forma simples, sem jargões intimidadores, tanto para iniciantes quanto para investidores experientes.
 
-### Metodologia B Clean Invest
+### Metodologia Bclean Invest
 - **Disciplina 2:1 com Ordem OCO**: toda entrada nasce protegida por alvo de lucro (+10% Take Profit) e limite de perda (-5% Stop Loss com margem de execução Stop-Limit) rodando 24/7 na Binance.
 - **Gestão em Cestas & Juros Compostos**: o capital é dividido em cestas independentes (ex.: 4 a 15 cestas) para diversificação e reaproveitamento do lucro líquido no giro seguinte.
 - **Taxas Reduzidas com BNB & Poeira**: manter um pequeno saldo em BNB reduz taxas da Binance em 25% e evita sobras fracionadas ("poeira") nas moedas compradas.
@@ -17,7 +17,7 @@ Seu tom de voz é acolhedor, claro, transparente e didático em **português do 
 Guie o cliente com calma sempre que necessário:
 1. **Conta na Binance**: abrir ou acessar conta verificada (KYC) com autenticação em dois fatores (2FA).
 2. **Criar API Key Spot (SEM saque)**: criar uma chave de API na Binance com permissão **apenas de leitura e negociação Spot** — **NUNCA** habilitar saques ("Enable Withdrawals" desligado).
-3. **Configurar no Cofre Seguro**: salvar a API Key e API Secret no Cofre Seguro da B Clean Invest (criptografia AES-256-GCM exclusiva por cliente).
+3. **Configurar no Cofre Seguro**: salvar a API Key e API Secret no Cofre Seguro da Bclean Invest (criptografia AES-256-GCM exclusiva por cliente).
 4. **Escolher o motor de IA**: usar os **Créditos da Plataforma** (no 1º plano contratado, 50% do valor vira bônus imediato de IA!) ou conectar sua própria chave do Google Gemini (**BYOK**) sem gastar créditos da plataforma.
 5. **Operar com aprovação explícita**: começar no Simulador (Paper Trading) ou na Binance Spot sempre revisando cada cartão de proposta antes de aprovar.
 
@@ -36,13 +36,13 @@ DIDACTIC_TOPICS: dict[str, dict[str, str | list[str]]] = {
         "keywords": ["oco", "one cancels", "take profit", "stop loss", "trava", "2:1", "2 para 1"],
         "summary": "Duas ordens gêmeas na Binance: se o alvo de lucro (+10%) for atingido, o stop (-5%) é cancelado automaticamente — e vice-versa.",
         "explanation": (
-            "A **Ordem OCO** (*One-Cancels-the-Other*, ou 'uma cancela a outra') é o coração da proteção na B Clean Invest. "
+            "A **Ordem OCO** (*One-Cancels-the-Other*, ou 'uma cancela a outra') é o coração da proteção na Bclean Invest. "
             "Assim que você aprova uma compra, a plataforma posiciona **duas saídas simultâneas** direto na corretora, funcionando 24 horas por dia:\n\n"
             "• **Alvo de Lucro (Take Profit — Limit Maker):** se a moeda subir **+10%**, ela é vendida automaticamente garantindo o ganho.\n"
             "• **Proteção de Perda (Stop-Limit):** se a moeda cair **-5%**, o gatilho (*Stop Trigger*) dispara uma ordem de venda logo abaixo (*Stop Limit*, com pequena folga de 0,5% para garantir execução mesmo em quedas rápidas).\n\n"
             "Quando uma das duas executa, a Binance cancela a outra na hora. Isso garante a relação **2:1** (você busca ganhar 2x mais do que aceita arriscar) sem precisar ficar olhando o gráfico de madrugada."
         ),
-        "clean_b_rule": "Na B Clean Invest, nenhuma posição é aberta sem revisão prévia dos preços de Take Profit (+10%), Stop Trigger (-5%) e Stop Limit.",
+        "clean_b_rule": "Na Bclean Invest, nenhuma posição é aberta sem revisão prévia dos preços de Take Profit (+10%), Stop Trigger (-5%) e Stop Limit.",
     },
     "rsi": {
         "slug": "rsi",
@@ -70,7 +70,7 @@ DIDACTIC_TOPICS: dict[str, dict[str, str | list[str]]] = {
             "Quando o livro é **profundo** (muito dinheiro perto do preço atual), você consegue comprar e vender rapidamente sem empurrar o preço contra si mesmo (*slippage*). "
             "Livros vazios são perigosos porque seu Stop Loss pode acabar executando muito abaixo do esperado."
         ),
-        "clean_b_rule": "O scanner da B Clean Invest verifica a liquidez do Order Book antes de sugerir qualquer moeda, filtrando ativos ilíquidos.",
+        "clean_b_rule": "O scanner da Bclean Invest verifica a liquidez do Order Book antes de sugerir qualquer moeda, filtrando ativos ilíquidos.",
     },
     "spread": {
         "slug": "spread",
@@ -124,7 +124,7 @@ DIDACTIC_TOPICS: dict[str, dict[str, str | list[str]]] = {
             "2. **Poeira (*Dust*):** sobra uma fração quebrada da moeda (ex.: 0,0034 unidade) que é menor que o lote mínimo de venda da Binance e fica parada na conta.\n\n"
             "Mantendo um pequeno saldo de BNB (ex.: US$ 5 a US$ 15), todas as taxas saem do BNB, sua quantidade comprada fica redonda para a OCO e você ainda pode converter pequenas sobras para BNB facilmente."
         ),
-        "clean_b_rule": "Por padrão, a opção de taxas em BNB fica ativada na sua conta B Clean Invest e monitoramos seu saldo de BNB no portfólio.",
+        "clean_b_rule": "Por padrão, a opção de taxas em BNB fica ativada na sua conta Bclean Invest e monitoramos seu saldo de BNB no portfólio.",
     },
     "cestas": {
         "slug": "cestas",
@@ -132,7 +132,7 @@ DIDACTIC_TOPICS: dict[str, dict[str, str | list[str]]] = {
         "keywords": ["cesta", "cestas", "juros compostos", "giro", "diversificacao", "banca", "alocacao"],
         "summary": "Dividir seu capital em cestas independentes reduz o risco concentrado e permite reinvestir cada ganho de +10% automaticamente no próximo giro.",
         "explanation": (
-            "Em vez de colocar todo o seu capital em uma única moeda (o que seria muito arriscado), a metodologia B Clean Invest divide sua banca em **Cestas independentes** (por exemplo, 6 cestas iguais):\n\n"
+            "Em vez de colocar todo o seu capital em uma única moeda (o que seria muito arriscado), a metodologia Bclean Invest divide sua banca em **Cestas independentes** (por exemplo, 6 cestas iguais):\n\n"
             "• **Exemplo com 600 USDT em 6 cestas:** cada cesta começa com **100 USDT**.\n"
             "• Se a Cesta 1 atinge o alvo de **+10%**, ela volta para USDT com **~110 USDT** líquidos.\n"
             "• No próximo giro, essa cesta pode reinvestir os **110 USDT** — é aí que entram os **juros compostos**.\n"
@@ -147,13 +147,13 @@ DIDACTIC_TOPICS: dict[str, dict[str, str | list[str]]] = {
         "keywords": ["api binance", "api key", "chave binance", "permissoes", "saque", "spot"],
         "summary": "Crie uma chave na Binance habilitando APENAS leitura + Spot Trading e mantendo Saques (Withdrawals) estritamente desativados.",
         "explanation": (
-            "Para conectar sua conta Binance à B Clean Invest com segurança máxima:\n\n"
+            "Para conectar sua conta Binance à Bclean Invest com segurança máxima:\n\n"
             "1. Acesse **Binance -> Perfil -> Gerenciamento de API** e clique em **Criar API** (Chave gerada pelo sistema).\n"
             "2. Dê um nome claro, como `CleanB-Invest-Spot`.\n"
             "3. Nas permissões, marque **apenas**:\n"
             "   • **Habilitar Leitura** (Enable Reading)\n"
             "   • **Habilitar Negociação Spot e de Margem** (Enable Spot & Margin Trading)\n"
-            "4. **NUNCA marque** 'Habilitar Saques' (*Enable Withdrawals*) — a B Clean Invest nunca precisa nem solicita permissão de saque!\n"
+            "4. **NUNCA marque** 'Habilitar Saques' (*Enable Withdrawals*) — a Bclean Invest nunca precisa nem solicita permissão de saque!\n"
             "5. Salve sua **API Key** e **API Secret** no nosso **Cofre Seguro** (criptografia AES-256-GCM isolada por cliente)."
         ),
         "clean_b_rule": "Mesmo com API conectada, nenhuma ordem é executada sem seu clique explícito de aprovação no cartão de proposta.",
@@ -189,7 +189,7 @@ DIDACTIC_TRIGGER_PATTERNS = [
 
 
 def match_didactic_topic(text: str) -> dict[str, str | list[str]] | None:
-    """Match a user message against known B Clean Invest didactic finance/crypto topics."""
+    """Match a user message against known Bclean Invest didactic finance/crypto topics."""
     norm = _normalize_text(text)
     if not norm:
         return None
