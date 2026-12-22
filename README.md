@@ -1,4 +1,4 @@
-# Clean B Invest
+# B Clean Invest
 
 Plataforma SaaS conversacional (estilo ChatGPT, texto e voz) para análise técnica em criptomoedas, educação financeira didática e execução assistida de ordens Spot na Binance com relação risco/retorno **2:1 (+10% / -5%)** travada 24/7 via OCO nativa.
 

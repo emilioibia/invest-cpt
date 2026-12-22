@@ -43,7 +43,7 @@ GLOSSARY_ITEMS: list[dict[str, str]] = [
             "Acima de 75-85 indica euforia/sobrecompra (alto risco de correção imediata); abaixo de 40 indica fraqueza."
         ),
         "how_clean_b_uses": (
-            "O scanner da Clean B exige RSI(1h) entre 40 e 75, descartando automaticamente ativos esticados "
+            "O scanner da B Clean exige RSI(1h) entre 40 e 75, descartando automaticamente ativos esticados "
             "(ex.: RSI 88+) para evitar comprar no topo."
         ),
         "example": "Se um token subiu +30% em poucas horas com RSI 88.4, o filtro bloqueia a entrada.",

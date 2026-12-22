@@ -103,7 +103,7 @@ function AuthFormInner() {
           </div>
           <div style={{ marginBottom: 20, textAlign: "center" }}>
             <h1 style={{ margin: "0 0 6px", fontSize: 22, fontWeight: 700 }}>
-              {mode === "login" ? "Acesse sua conta" : "Crie sua conta Clean B"}
+              {mode === "login" ? "Acesse sua conta" : "Crie sua conta B Clean"}
             </h1>
             <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-secondary)" }}>
               {mode === "login"

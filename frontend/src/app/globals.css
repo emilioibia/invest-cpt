@@ -1,5 +1,5 @@
 /* ============================================================================
- * Clean B Invest — Design System
+ * B Clean Invest — Design System
  * Swiss Banking clarity meets ChatGPT simplicity (Light-first Vanilla CSS)
  * ========================================================================== */
 
@@ -12,7 +12,7 @@
   --border-hairline: #E5E7EB;
   --border-strong: #D1D5DB;
 
-  --ink-primary: #0D1829;
+  --ink-primary: #0A0D12;
   --ink-secondary: #475569;
   --ink-muted: #64748B;
 
@@ -30,8 +30,8 @@
   --accent-crimson-tint: #FEF2F2;
   --accent-crimson-border: #FECACA;
 
-  --admin-topbar: #0D1829;
-  --admin-topbar-border: #1C2B42;
+  --admin-topbar: #0A0D12;
+  --admin-topbar-border: #1E2430;
 
   --radius-sm: 6px;
   --radius-md: 10px;

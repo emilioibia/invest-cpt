@@ -1,4 +1,4 @@
-"""Conversational AI Orchestrator for Clean B Invest.
+"""Conversational AI Orchestrator for B Clean Invest.
 
 Enforces strict security and FinOps guarantees on every turn:
 1. DLP runs FIRST before any database persistence or LLM call.
@@ -575,7 +575,7 @@ def _build_fallback_assistant_reply(
             else "🔐 Você ainda pode conectar sua API Spot da Binance (sem saque) quando quiser — ou testar tudo agora no Simulador com 1.000 USDT virtuais!"
         )
         return (
-            f"Olá, **{user.full_name.split()[0]}**! Sou o assistente da **Clean B Invest**.\n\n"
+            f"Olá, **{user.full_name.split()[0]}**! Sou o assistente da **B Clean Invest**.\n\n"
             f"Seu modo atual é **{mode_label}** e **nenhuma ordem é executada sem a sua aprovação explícita**.\n"
             f"{status_line}\n\n"
             "Veja o que posso fazer por você agora:\n"
@@ -586,7 +586,7 @@ def _build_fallback_assistant_reply(
         )
 
     return (
-        "Entendi sua mensagem! Aqui na **Clean B Invest**, posso te ajudar de forma prática e transparente:\n\n"
+        "Entendi sua mensagem! Aqui na **B Clean Invest**, posso te ajudar de forma prática e transparente:\n\n"
         "• Digite **\"varrer mercado\"** para buscar as melhores oportunidades filtradas agora.\n"
         "• Digite **\"comprar 50 USDT de SOL\"** (ou outro ativo) para montar uma **proposta de entrada com trava OCO (+10% / -5%)** — nada é executado sem seu clique de aprovação.\n"
         "• Digite **\"ver saldo\"** para conferir suas cestas e posições.\n"
@@ -603,7 +603,7 @@ def build_welcome_message_for_user(db: Session, user: User) -> tuple[str, str | 
 
     if not has_binance:
         content = (
-            f"Bem-vindo(a) à **Clean B Invest**, {first_name}! 👋\n\n"
+            f"Bem-vindo(a) à **B Clean Invest**, {first_name}! 👋\n\n"
             "Vou te guiar passo a passo com total transparência e segurança:\n"
             "1. **Conta na Binance** com 2FA ativo.\n"
             "2. **API Key Spot (sem permissão de saque)** salva no nosso **Cofre Seguro** (AES-256-GCM).\n"
@@ -930,7 +930,7 @@ def handle_chat_turn(
                 )
             summary_list = "\n".join(bullets)
             reply = (
-                "🔎 **Varredura de Mercado concluída (5 Filtros Clean B):**\n"
+                "🔎 **Varredura de Mercado concluída (5 Filtros B Clean):**\n"
                 "Analisei liquidez do Order Book, spread, RSI saudável, Volume Relativo (RVOL) e volatilidade (ATR). "
                 "Estes são os destaques do momento:\n\n"
                 f"{summary_list}\n\n"
@@ -1044,7 +1044,7 @@ def handle_chat_turn(
     # 5e. Didactic Finance/Crypto Tutor Intent
     topic = match_didactic_topic(sanitized_text)
     if topic is not None:
-        reply = f"📘 **{topic['title']}**\n\n{topic['explanation']}\n\n💡 **Na prática da Clean B Invest:** {topic['clean_b_rule']}"
+        reply = f"📘 **{topic['title']}**\n\n{topic['explanation']}\n\n💡 **Na prática da B Clean Invest:** {topic['clean_b_rule']}"
         return _finish_turn(
             reply_text=reply,
             card_type="didactic_tip",

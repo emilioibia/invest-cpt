@@ -347,7 +347,7 @@ function ClientWorkspaceInner() {
           fontSize: 14,
         }}
       >
-        Carregando seu ambiente Clean B Invest...
+        Carregando seu ambiente B Clean Invest...
       </div>
     );
   }
@@ -592,7 +592,7 @@ function ClientWorkspaceInner() {
             )}
             <h1 className="app-header__title">
               {activeTab === "chat"
-                ? "Assistente Clean B"
+                ? "Assistente B Clean"
                 : activeTab === "baskets"
                 ? "Minhas Cestas"
                 : activeTab === "vault"
@@ -662,7 +662,7 @@ function ClientWorkspaceInner() {
                           <div className="msg-avatar msg-avatar--assistant" aria-hidden="true">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                              src="/logo-clean-b-icon-dark.png"
+                              src="/logo-b-clean-icon-dark.png"
                               alt=""
                               width={20}
                               height={15}
@@ -862,7 +862,7 @@ export default function AppPage() {
             color: "var(--ink-muted)",
           }}
         >
-          Inicializando Clean B Invest...
+          Inicializando B Clean Invest...
         </div>
       }
     >

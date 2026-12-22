@@ -9,7 +9,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Clean B Invest"
+    app_name: str = "B Clean Invest"
     app_env: str = "development"
     database_url: str = "sqlite:///./clean_b_invest.db"
 

@@ -83,7 +83,7 @@ export async function apiFetch<T = unknown>(
   } catch {
     throw new ApiError(
       0,
-      "Não foi possível conectar ao servidor Clean B Invest. Verifique se a API está ativa."
+      "Não foi possível conectar ao servidor B Clean Invest. Verifique se a API está ativa."
     );
   }
 

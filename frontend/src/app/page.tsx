@@ -91,7 +91,7 @@ export default function LandingPage() {
       {/* Top Navigation */}
       <header className="lp-nav">
         <div className="lp-container lp-nav__inner">
-          <Link href="/" aria-label="Clean B Investments Início">
+          <Link href="/" aria-label="B Clean Invest Início">
             <BrandMark />
           </Link>
 
@@ -164,13 +164,13 @@ export default function LandingPage() {
               <div className="lp-preview__title">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/logo-clean-b-icon.png"
+                  src="/logo-b-clean-icon.png"
                   alt=""
                   width={22}
                   height={17}
                   style={{ display: "block", objectFit: "contain" }}
                 />
-                <span>Assistente Clean B</span>
+                <span>Assistente B Clean</span>
               </div>
               <span className="badge badge--emerald">Texto ou Voz</span>
             </div>
@@ -726,7 +726,7 @@ export default function LandingPage() {
         <div className="lp-container lp-footer__inner">
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <BrandMark size={24} />
-            <span>© 2026 Clean B Investments. Investir em cripto com simplicidade.</span>
+            <span>© 2026 B Clean Invest. Investir em cripto com simplicidade.</span>
           </div>
           <div className="lp-footer__links">
             <a href="#como-funciona">Como funciona</a>

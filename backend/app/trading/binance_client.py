@@ -316,7 +316,7 @@ class BinanceSpotClient:
         if withdrawals_enabled:
             warning = (
                 "PERIGO CRÍTICO: Esta API Key possui permissão de SAQUE (enableWithdrawals=True). "
-                "Desative imediatamente 'Enable Withdrawals' na Binance — a Clean B Invest nunca precisa de saque."
+                "Desative imediatamente 'Enable Withdrawals' na Binance — a B Clean Invest nunca precisa de saque."
             )
 
         return {
