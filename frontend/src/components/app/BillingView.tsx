@@ -162,7 +162,7 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
           <div className="panel">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <h2 className="panel__title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <CreditCard size={17} color="#059669" />
+                <CreditCard size={17} color="#3FB950" />
                 Assinatura Atual
               </h2>
               <span
@@ -213,7 +213,7 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
           <div className="panel">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <h2 className="panel__title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Wallet size={17} color="#059669" />
+                <Wallet size={17} color="#3FB950" />
                 Saldo de Créditos de IA
               </h2>
               <span className="badge badge--slate">
@@ -301,7 +301,7 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
                         style={{
                           marginTop: 6,
                           fontSize: 12.5,
-                          color: "#065F46",
+                          color: "#3FB950",
                           display: "flex",
                           alignItems: "center",
                           gap: 5,
@@ -482,7 +482,7 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
         {/* Ledger Table */}
         <section className="panel">
           <h2 className="panel__title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Sparkles size={17} color="#059669" />
+            <Sparkles size={17} color="#3FB950" />
             Extrato de Créditos de IA (Ledger)
           </h2>
           <p className="panel__desc">
@@ -552,7 +552,7 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
         {/* Transactions Table */}
         <section className="panel">
           <h2 className="panel__title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Receipt size={17} color="#059669" />
+            <Receipt size={17} color="#3FB950" />
             Histórico de Pagamentos
           </h2>
 

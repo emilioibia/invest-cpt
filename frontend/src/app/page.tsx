@@ -148,11 +148,11 @@ export default function LandingPage() {
 
             <div className="lp-hero__trust">
               <span className="lp-hero__trust-item">
-                <ShieldCheck size={16} color="#059669" />
+                <ShieldCheck size={16} color="#3FB950" />
                 Seu dinheiro continua sempre na sua conta
               </span>
               <span className="lp-hero__trust-item">
-                <Lock size={16} color="#059669" />
+                <Lock size={16} color="#3FB950" />
                 Nenhuma compra sem a sua aprovação
               </span>
             </div>
@@ -164,15 +164,15 @@ export default function LandingPage() {
               <div className="lp-preview__title">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/logo-b-clean-icon.png"
+                  src="/logo-bclean-badge.png"
                   alt=""
-                  width={22}
-                  height={17}
-                  style={{ display: "block", objectFit: "contain" }}
+                  width={24}
+                  height={24}
+                  style={{ display: "block", borderRadius: "50%", objectFit: "cover" }}
                 />
                 <span>Assistente Bclean</span>
               </div>
-              <span className="badge badge--emerald">Texto ou Voz</span>
+              <span className="badge badge--blue">Texto ou Voz</span>
             </div>
 
             <div className="lp-preview__body">
@@ -220,7 +220,7 @@ export default function LandingPage() {
                       <span className="lp-preview__metric-label">Meta de ganho</span>
                       <span
                         className="lp-preview__metric-val"
-                        style={{ color: "var(--accent-emerald)" }}
+                        style={{ color: "#3FB950" }}
                       >
                         +10%
                       </span>
@@ -262,7 +262,7 @@ export default function LandingPage() {
                       }}
                     >
                       <span
-                        style={{ fontSize: 12.5, color: "#065F46", fontWeight: 600 }}
+                        style={{ fontSize: 12.5, color: "#3FB950", fontWeight: 600 }}
                       >
                         Confirmado! Sua meta de ganho e sua proteção já estão ativas 24h.
                       </span>
@@ -407,7 +407,7 @@ export default function LandingPage() {
                     marginBottom: 12,
                   }}
                 >
-                  <TrendingUp size={18} color="#059669" />
+                  <TrendingUp size={18} color="#3FB950" />
                   <span style={{ fontWeight: 700, fontSize: 15 }}>
                     Equilíbrio simples: ganhe o dobro do que protege
                   </span>
@@ -420,14 +420,14 @@ export default function LandingPage() {
 
                 <div className="lp-math-ratio">
                   <div className="lp-math-box lp-math-box--tp">
-                    <span style={{ fontSize: 12, color: "#065F46", fontWeight: 600 }}>
+                    <span style={{ fontSize: 12, color: "#3FB950", fontWeight: 600 }}>
                       Meta de ganho
                     </span>
                     <div
                       style={{
                         fontSize: 28,
                         fontWeight: 700,
-                        color: "var(--accent-emerald)",
+                        color: "#3FB950",
                         marginTop: 4,
                       }}
                     >
@@ -436,14 +436,14 @@ export default function LandingPage() {
                   </div>
 
                   <div className="lp-math-box lp-math-box--sl">
-                    <span style={{ fontSize: 12, color: "#991B1B", fontWeight: 600 }}>
+                    <span style={{ fontSize: 12, color: "#F85149", fontWeight: 600 }}>
                       Limite de proteção
                     </span>
                     <div
                       style={{
                         fontSize: 28,
                         fontWeight: 700,
-                        color: "var(--accent-crimson)",
+                        color: "#F85149",
                         marginTop: 4,
                       }}
                     >
@@ -512,7 +512,7 @@ export default function LandingPage() {
                     >
                       <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>{plan.name}</h3>
                       {isPro ? (
-                        <span className="badge badge--emerald">Mais escolhido</span>
+                        <span className="badge badge--blue">Mais escolhido</span>
                       ) : (
                         <span className="badge badge--slate">
                           Até {plan.max_baskets} investimentos
@@ -550,7 +550,7 @@ export default function LandingPage() {
                         <li key={feat}>
                           <Check
                             size={15}
-                            color="#059669"
+                            color="#3FB950"
                             style={{ marginTop: 2, flexShrink: 0 }}
                           />
                           <span>{feat}</span>
@@ -573,7 +573,7 @@ export default function LandingPage() {
           </div>
 
           <div
-            className="alert alert--emerald"
+            className="alert alert--blue"
             style={{ marginTop: 22, justifyContent: "space-between", alignItems: "center" }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -606,7 +606,7 @@ export default function LandingPage() {
 
           <div className="lp-security-grid">
             <div className="lp-security-card">
-              <Lock size={20} color="#059669" />
+              <Lock size={20} color="#3FB950" />
               <h3>Cofre exclusivo por conta</h3>
               <p>
                 Suas chaves de acesso ficam isoladas e criptografadas em um cofre protegido,
@@ -615,7 +615,7 @@ export default function LandingPage() {
             </div>
 
             <div className="lp-security-card">
-              <EyeOff size={20} color="#059669" />
+              <EyeOff size={20} color="#3FB950" />
               <h3>Proteção automática no chat</h3>
               <p>
                 Se você enviar qualquer dado sensível durante a conversa, o próprio sistema oculta
@@ -624,7 +624,7 @@ export default function LandingPage() {
             </div>
 
             <div className="lp-security-card">
-              <UserCheck size={20} color="#059669" />
+              <UserCheck size={20} color="#3FB950" />
               <h3>A palavra final é sempre sua</h3>
               <p>
                 A plataforma não faz compras nem vendas sozinha. A IA sugere, explica e prepara
@@ -698,7 +698,7 @@ export default function LandingPage() {
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <HelpCircle size={22} color="#059669" />
+              <HelpCircle size={22} color="#3FB950" />
               <div>
                 <div style={{ fontWeight: 700, fontSize: 15 }}>
                   Ainda tem alguma dúvida? Nossa equipe está por perto.

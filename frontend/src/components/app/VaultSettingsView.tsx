@@ -197,7 +197,7 @@ export function VaultSettingsView({ profile, onRefresh }: VaultSettingsViewProps
           >
             <div>
               <h2 className="panel__title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Lock size={17} color="#059669" />
+                <Lock size={17} color="#58A6FF" />
                 Credenciais Armazenadas no Cofre
               </h2>
               <p className="panel__desc" style={{ marginBottom: 0 }}>
@@ -265,7 +265,7 @@ export function VaultSettingsView({ profile, onRefresh }: VaultSettingsViewProps
         <div className="two-col">
           <form className="panel" onSubmit={handleSaveBinance}>
             <h2 className="panel__title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <ShieldCheck size={17} color="#059669" />
+              <ShieldCheck size={17} color="#58A6FF" />
               Conectar Binance Spot
             </h2>
             <p className="panel__desc">
@@ -317,7 +317,7 @@ export function VaultSettingsView({ profile, onRefresh }: VaultSettingsViewProps
 
           <form className="panel" onSubmit={handleSaveGemini}>
             <h2 className="panel__title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Cpu size={17} color="#059669" />
+              <Cpu size={17} color="#58A6FF" />
               Chave Própria Gemini (BYOK)
             </h2>
             <p className="panel__desc">
@@ -359,7 +359,7 @@ export function VaultSettingsView({ profile, onRefresh }: VaultSettingsViewProps
         {/* Operating Preferences */}
         <form className="panel" onSubmit={handleSavePreferences}>
           <h2 className="panel__title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Sliders size={17} color="#059669" />
+            <Sliders size={17} color="#58A6FF" />
             Preferências de Execução &amp; Motor de IA
           </h2>
           <p className="panel__desc">

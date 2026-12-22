@@ -102,7 +102,7 @@ export function VaultInlineCard({
     <div className="inline-card inline-card--emerald">
       <div className="inline-card__head">
         <h4 className="inline-card__title">
-          <Lock size={16} color="#059669" />
+          <Lock size={16} color="#3FB950" />
           Cofre Criptografado AES-256-GCM
         </h4>
         <div className="inline-actions" style={{ gap: 6 }}>
@@ -230,7 +230,7 @@ export function ScannerInlineCard({
     <div className="inline-card">
       <div className="inline-card__head">
         <h4 className="inline-card__title">
-          <SearchCheck size={16} color="#059669" />
+          <SearchCheck size={16} color="#3FB950" />
           Varredura Binance Spot — 5 Filtros Técnicos
         </h4>
         <span className="badge badge--slate mono">{rawList.length} ativos avaliados</span>
@@ -442,7 +442,7 @@ export function TradeProposalCard({
     <div className="inline-card inline-card--emerald">
       <div className="inline-card__head">
         <h4 className="inline-card__title">
-          <ShieldCheck size={17} color="#059669" />
+          <ShieldCheck size={17} color="#3FB950" />
           Revisão de Ordem 2:1 — <span className="mono">{symbol}</span>
         </h4>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -483,7 +483,7 @@ export function TradeProposalCard({
         </div>
         <div className="metric-tile">
           <span className="metric-tile__label">Take Profit (+10%)</span>
-          <span className="metric-tile__val mono" style={{ color: "var(--accent-emerald)" }}>
+          <span className="metric-tile__val mono" style={{ color: "#3FB950" }}>
             {formatPrice(tpPrice)}
           </span>
         </div>
@@ -580,7 +580,7 @@ export function OrderReceiptCard({
     <div className="inline-card inline-card--emerald">
       <div className="inline-card__head">
         <h4 className="inline-card__title">
-          <Receipt size={16} color="#059669" />
+          <Receipt size={16} color="#3FB950" />
           Recibo de Execução — <span className="mono">{String(payload.symbol || "")}</span>
         </h4>
         <span className="badge badge--emerald">OCO 24/7 Ativa</span>
@@ -607,7 +607,7 @@ export function OrderReceiptCard({
         </div>
         <div className="metric-tile">
           <span className="metric-tile__label">Take Profit (+10%)</span>
-          <span className="metric-tile__val mono" style={{ color: "var(--accent-emerald)" }}>
+          <span className="metric-tile__val mono" style={{ color: "#3FB950" }}>
             {formatPrice(payload.take_profit_price as number | string)}
           </span>
         </div>
@@ -643,10 +643,10 @@ export function DidacticTipCard({ payload }: { payload: Record<string, unknown> 
     : null;
 
   return (
-    <div className="inline-card" style={{ backgroundColor: "#FCFBF8" }}>
+    <div className="inline-card" style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--accent-blue-border)" }}>
       <div className="inline-card__head" style={{ marginBottom: 8 }}>
         <h4 className="inline-card__title">
-          <BookOpen size={16} color="#059669" />
+          <BookOpen size={16} color="#3FB950" />
           Guia Didático: {title}
         </h4>
         <span className="badge badge--slate">Educação Cripto</span>
@@ -711,7 +711,7 @@ export function PortfolioSummaryCard({
     <div className="inline-card">
       <div className="inline-card__head">
         <h4 className="inline-card__title">
-          <PieChart size={16} color="#059669" />
+          <PieChart size={16} color="#3FB950" />
           Resumo da Carteira &amp; Cestas
         </h4>
         <span className={`badge ${mode === "live" ? "badge--emerald" : "badge--amber"}`}>
@@ -765,7 +765,7 @@ export function LlmTopupCard({
     <div className="inline-card inline-card--amber">
       <div className="inline-card__head">
         <h4 className="inline-card__title">
-          <AlertTriangle size={16} color="#B45309" />
+          <AlertTriangle size={16} color="#D29922" />
           Créditos de IA insuficientes
         </h4>
         <span className="badge badge--amber mono">Saldo: {formatBRL(balance)}</span>

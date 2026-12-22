@@ -662,11 +662,15 @@ function ClientWorkspaceInner() {
                           <div className="msg-avatar msg-avatar--assistant" aria-hidden="true">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                              src="/logo-b-clean-icon-dark.png"
+                              src="/logo-bclean-badge.png"
                               alt=""
-                              width={20}
-                              height={15}
-                              style={{ display: "block", objectFit: "contain" }}
+                              width={30}
+                              height={30}
+                              style={{
+                                display: "block",
+                                borderRadius: "50%",
+                                objectFit: "cover",
+                              }}
                             />
                           </div>
                         ) : null}

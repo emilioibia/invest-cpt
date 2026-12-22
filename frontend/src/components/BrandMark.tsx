@@ -9,25 +9,24 @@ interface BrandMarkProps {
 
 export function BrandMark({
   size = 34,
-  variant = "light",
+  variant = "dark",
   layout = "horizontal",
   subtitle,
 }: BrandMarkProps) {
   const isDark = variant === "dark";
-  const iconSrc = isDark ? "/logo-b-clean-icon-dark.png" : "/logo-b-clean-icon.png";
+  const badgeSrc = "/logo-bclean-badge.png";
 
   if (layout === "stacked") {
-    const iconHeight = Math.max(46, Math.round(size * 0.62));
-    const iconWidth = Math.round(iconHeight * (256 / 197));
+    const iconDim = Math.max(54, Math.round(size * 0.68));
     return (
       <span className={`brand-mark brand-mark--stacked ${isDark ? "brand-mark--dark" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={iconSrc}
+          src={badgeSrc}
           alt="Bclean Invest"
-          width={iconWidth}
-          height={iconHeight}
-          className="brand-mark__logo"
+          width={iconDim}
+          height={iconDim}
+          className="brand-mark__badge"
         />
         <span className="brand-mark__wordmark brand-mark__wordmark--stacked">
           <span className="brand-mark__title brand-mark__title--stacked">Bclean</span>
@@ -38,19 +37,18 @@ export function BrandMark({
     );
   }
 
-  // Horizontal lockup: official fox-B icon + Bclean / INVEST
-  const iconHeight = Math.max(24, size);
-  const iconWidth = Math.round(iconHeight * (256 / 197));
+  // Horizontal lockup: GitHub-inspired white circular badge with dark fox-B silhouette + Bclean
+  const iconDim = Math.max(26, size);
 
   return (
     <span className={`brand-mark ${isDark ? "brand-mark--dark" : ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={iconSrc}
+        src={badgeSrc}
         alt="Bclean Invest"
-        width={iconWidth}
-        height={iconHeight}
-        className="brand-mark__logo"
+        width={iconDim}
+        height={iconDim}
+        className="brand-mark__badge"
       />
       <span className="brand-mark__wordmark">
         <span className="brand-mark__title">Bclean</span>

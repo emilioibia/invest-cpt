@@ -292,7 +292,7 @@ export default function AdminPage() {
         <main className="auth-main">
           <div className="auth-card">
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-              <Shield size={20} color="#0F172A" />
+              <Shield size={20} color="#58A6FF" />
               <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Bclean Admin</h1>
             </div>
             <p style={{ margin: "0 0 20px", fontSize: 13.5, color: "var(--ink-secondary)" }}>

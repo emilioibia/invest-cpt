@@ -270,7 +270,7 @@ function AuthFormInner() {
               color: "var(--ink-muted)",
             }}
           >
-            <Lock size={14} color="#059669" />
+            <Lock size={14} color="#3FB950" />
             <span>Sessão criptografada • Cofre AES-256-GCM isolado por cliente</span>
           </div>
         </div>
