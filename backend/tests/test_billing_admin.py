@@ -478,3 +478,185 @@ def test_admin_console_workflow_clients_credit_adjustment_and_support_reply(api_
     assert "admin.client_updated" in actions
     assert "admin.support_ticket_replied" in actions
     assert "admin.support_ticket_status_updated" in actions
+
+
+def test_billing_config_and_tokenized_card_brick_checkout(api_client, monkeypatch):
+    cfg = api_client.get("/api/billing/config")
+    assert cfg.status_code == 200
+    cfg_data = cfg.json()
+    assert cfg_data["pix_enabled"] is True
+    assert "card_brick_enabled" in cfg_data
+    assert "sandbox_mode" in cfg_data
+
+    _, token = _register_client(api_client, "brick.user@example.com", "Brick User")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Rejected token
+    rej = api_client.post(
+        "/api/billing/subscribe",
+        headers=headers,
+        json={
+            "plan_slug": "clean_pro",
+            "card_token": "tok_mp_reject_0000",
+            "payment_method_id": "visa",
+            "installments": 1,
+        },
+    )
+    assert rej.status_code == 402
+
+    # Approved tokenized Card Brick subscription (Clean Pro R$ 149 -> R$ 74.50 bonus)
+    ok = api_client.post(
+        "/api/billing/subscribe",
+        headers=headers,
+        json={
+            "plan_slug": "clean_pro",
+            "card_token": "tok_mp_valid_9876",
+            "payment_method_id": "master",
+            "installments": 1,
+            "payer_doc_type": "CPF",
+            "payer_doc_number": "12345678909",
+        },
+    )
+    assert ok.status_code == 200, ok.text
+    body = ok.json()
+    assert body["subscription"]["status"] == "active"
+    assert body["subscription"]["card_brand"] == "Mastercard"
+    assert body["subscription"]["card_last4"] == "9876"
+    assert Decimal(str(body["llm_credit_granted_brl"])) == Decimal("74.50")
+
+    # Tokenized topup
+    top = api_client.post(
+        "/api/billing/topup-llm",
+        headers=headers,
+        json={
+            "amount_brl": "40.00",
+            "card_token": "tok_mp_topup_4242",
+            "payment_method_id": "visa",
+        },
+    )
+    assert top.status_code == 200, top.text
+    assert Decimal(str(top.json()["llm_credit_balance_brl"])) == Decimal("114.50")
+
+    # PCI guarantee: when MERCADO_PAGO_ACCESS_TOKEN is configured, raw card numbers MUST be rejected
+    settings = get_settings()
+    monkeypatch.setattr(settings, "mercado_pago_access_token", "TEST-fake-access-token")
+    raw_blocked = api_client.post(
+        "/api/billing/subscribe",
+        headers=headers,
+        json={
+            "plan_slug": "clean_start",
+            "card_number": "4532015112830366",
+            "card_holder_name": "BRICK USER",
+            "expiration_month": 12,
+            "expiration_year": 2030,
+            "security_code": "123",
+        },
+    )
+    assert raw_blocked.status_code == 400
+    assert "Card Payment Brick" in raw_blocked.json()["detail"]
+
+
+def test_pix_checkout_and_official_mp_webhook_v1_reconciliation(api_client, db_session, monkeypatch):
+    from app.billing import mercado_pago
+
+    user_id, token = _register_client(api_client, "pix.user@example.com", "Pix Cliente")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Create Pix subscription (pending until confirmed)
+    pix_sub = api_client.post(
+        "/api/billing/pix/subscribe",
+        headers=headers,
+        json={"plan_slug": "clean_start", "payer_doc_number": "12345678909"},
+    )
+    assert pix_sub.status_code == 201, pix_sub.text
+    pix_data = pix_sub.json()
+    assert pix_data["transaction"]["status"] == "pending"
+    assert pix_data["transaction"]["card_brand"] == "Pix"
+    assert pix_data["subscription"]["status"] == "pending"
+    assert pix_data["pix"]["qr_code"].startswith("000201")
+    tx_id = pix_data["transaction"]["id"]
+    mp_payment_id = pix_data["transaction"]["external_id"]
+
+    # Poll status -> still pending
+    st1 = api_client.get(f"/api/billing/transactions/{tx_id}/status", headers=headers)
+    assert st1.status_code == 200
+    assert st1.json()["transaction"]["status"] == "pending"
+
+    # 2. Official Mercado Pago Webhook v1 (x-signature + x-request-id + data.id)
+    secret = get_settings().mercado_pago_webhook_secret
+    ts = "1735000000"
+    req_id = "req-mp-abc-123"
+    manifest = f"id:{mp_payment_id.lower()};request-id:{req_id};ts:{ts};"
+    valid_v1 = hmac.new(secret.encode("utf-8"), manifest.encode("utf-8"), hashlib.sha256).hexdigest()
+
+    # Invalid official signature must return 401
+    bad_wh = api_client.post(
+        f"/api/billing/webhooks/mercado-pago?data.id={mp_payment_id}&type=payment",
+        json={"type": "payment", "action": "payment.updated", "data": {"id": mp_payment_id}},
+        headers={"x-signature": f"ts={ts},v1=deadbeef", "x-request-id": req_id},
+    )
+    assert bad_wh.status_code == 401
+
+    # Non-payment topic is gracefully ignored with 200
+    ign_wh = api_client.post(
+        f"/api/billing/webhooks/mercado-pago?data.id={mp_payment_id}&type=merchant_order",
+        json={"type": "merchant_order", "data": {"id": mp_payment_id}},
+        headers={"x-signature": f"ts={ts},v1={valid_v1}", "x-request-id": req_id},
+    )
+    assert ign_wh.status_code == 200
+    assert ign_wh.json()["ignored"] is True
+
+    # Mock authoritative GET /v1/payments/{id} returning approved
+    monkeypatch.setattr(
+        mercado_pago,
+        "fetch_payment",
+        lambda pid: {
+            "mp_payment_id": str(pid),
+            "status": "approved",
+            "status_detail": "accredited",
+            "transaction_amount": Decimal("79.00"),
+            "payment_method_id": "pix",
+            "card_brand": "Pix",
+            "card_last4": None,
+            "external_reference": f"bclean:subscription:{user_id}:clean_start",
+            "metadata": {},
+        },
+    )
+
+    good_wh = api_client.post(
+        f"/api/billing/webhooks/mercado-pago?data.id={mp_payment_id}&type=payment",
+        json={"type": "payment", "action": "payment.updated", "data": {"id": mp_payment_id}},
+        headers={"x-signature": f"ts={ts},v1={valid_v1}", "x-request-id": req_id},
+    )
+    assert good_wh.status_code == 200, good_wh.text
+    assert good_wh.json()["status"] == "approved"
+    assert Decimal(str(good_wh.json()["llm_credit_granted_brl"])) == Decimal("39.50")
+    assert Decimal(str(good_wh.json()["llm_credit_balance_brl"])) == Decimal("39.50")
+
+    # Replay of same official webhook must be idempotent (0 extra bonus)
+    replay_wh = api_client.post(
+        f"/api/billing/webhooks/mercado-pago?data.id={mp_payment_id}&type=payment",
+        json={"type": "payment", "action": "payment.updated", "data": {"id": mp_payment_id}},
+        headers={"x-signature": f"ts={ts},v1={valid_v1}", "x-request-id": req_id},
+    )
+    assert replay_wh.status_code == 200
+    assert Decimal(str(replay_wh.json()["llm_credit_granted_brl"])) == Decimal("0.00")
+    assert Decimal(str(replay_wh.json()["llm_credit_balance_brl"])) == Decimal("39.50")
+
+    # 3. Pix LLM top-up + sandbox simulate approve
+    pix_top = api_client.post(
+        "/api/billing/pix/topup-llm",
+        headers=headers,
+        json={"amount_brl": "30.00"},
+    )
+    assert pix_top.status_code == 201, pix_top.text
+    top_tx_id = pix_top.json()["transaction"]["id"]
+
+    sim = api_client.post(
+        f"/api/billing/transactions/{top_tx_id}/simulate-pix-approve",
+        headers=headers,
+    )
+    assert sim.status_code == 200, sim.text
+    assert sim.json()["transaction"]["status"] == "approved"
+    assert Decimal(str(sim.json()["llm_credit_balance_brl"])) == Decimal("69.50")
+

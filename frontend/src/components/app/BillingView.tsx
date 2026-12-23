@@ -1,27 +1,35 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   CreditCard,
+  Loader2,
+  QrCode,
   Receipt,
+  ShieldCheck,
   Sparkles,
   Wallet,
 } from "lucide-react";
 import {
   ApiError,
   billingApi,
+  BillingConfig,
   chatApi,
   FALLBACK_PLANS,
   formatBRL,
   formatDateTime,
   LlmLedgerEntry,
   PaymentTransaction,
+  PixChargeResponse,
   Plan,
   toNumber,
   UserProfile,
 } from "@/lib/api";
+import { CardBrickSubmission, MercadoPagoCardBrick } from "./MercadoPagoCardBrick";
 
 interface BillingViewProps {
   profile: UserProfile;
@@ -40,13 +48,21 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
   const [plans, setPlans] = useState<Plan[]>(FALLBACK_PLANS);
   const [ledger, setLedger] = useState<LlmLedgerEntry[]>([]);
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
+  const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
 
   const [checkoutTab, setCheckoutTab] = useState<"plan" | "topup">("plan");
+  const [paymentMethod, setPaymentMethod] = useState<"pix" | "card">("pix");
   const [selectedPlan, setSelectedPlan] = useState(
     initialPlanSlug || profile.subscription?.plan_slug || "clean_pro"
   );
   const [topupAmount, setTopupAmount] = useState("50");
 
+  // Pix state
+  const [pixCpf, setPixCpf] = useState("");
+  const [activePix, setActivePix] = useState<PixChargeResponse | null>(null);
+  const [copiedPix, setCopiedPix] = useState(false);
+
+  // Legacy sandbox card form state (used ONLY when MP public key is not configured and sandbox is on)
   const [cardNumber, setCardNumber] = useState("");
   const [cardHolder, setCardHolder] = useState(profile.full_name || "");
   const [expMonth, setExpMonth] = useState("12");
@@ -64,12 +80,16 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
     }
   }, [initialPlanSlug]);
 
-  async function loadBillingData() {
-    const [plansRes, ledgerRes, txRes] = await Promise.allSettled([
+  const loadBillingData = useCallback(async () => {
+    const [configRes, plansRes, ledgerRes, txRes] = await Promise.allSettled([
+      billingApi.config(),
       billingApi.plans(),
       chatApi.ledger(),
       billingApi.transactions(),
     ]);
+    if (configRes.status === "fulfilled" && configRes.value) {
+      setBillingConfig(configRes.value);
+    }
     if (plansRes.status === "fulfilled" && Array.isArray(plansRes.value) && plansRes.value.length) {
       setPlans(plansRes.value);
     }
@@ -79,13 +99,90 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
     if (txRes.status === "fulfilled" && Array.isArray(txRes.value)) {
       setTransactions(txRes.value);
     }
-  }
+  }, []);
 
   useEffect(() => {
     loadBillingData();
-  }, []);
+  }, [loadBillingData]);
 
-  async function handleCheckoutSubmit(e: React.FormEvent) {
+  // Automatic status polling while a Pix QR code is pending
+  useEffect(() => {
+    if (!activePix || activePix.transaction.status !== "pending") return;
+
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await billingApi.transactionStatus(activePix.transaction.id);
+        if (res.transaction.status === "approved") {
+          setActivePix((prev) =>
+            prev ? { ...prev, transaction: res.transaction } : null
+          );
+          setNotice({
+            kind: "emerald",
+            text:
+              res.transaction.kind === "subscription"
+                ? "Pagamento Pix confirmado! Seu plano já está ativo e o bônus inicial de 50% em IA foi liberado."
+                : `Recarga Pix de ${formatBRL(res.transaction.amount_brl)} confirmada com sucesso!`,
+          });
+          await Promise.all([onRefresh(), loadBillingData()]);
+        } else if (res.transaction.status === "rejected") {
+          setActivePix((prev) =>
+            prev ? { ...prev, transaction: res.transaction } : null
+          );
+          setNotice({
+            kind: "crimson",
+            text: "Este pagamento Pix expirou ou foi cancelado. Gere um novo código para tentar novamente.",
+          });
+          await loadBillingData();
+        }
+      } catch {
+        // Ignore transient polling failures
+      }
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, [activePix, onRefresh, loadBillingData]);
+
+  const activePlanObj = plans.find((p) => p.slug === selectedPlan) || plans[1] || plans[0];
+  const checkoutAmount =
+    checkoutTab === "plan"
+      ? toNumber(activePlanObj?.price_brl, 149)
+      : Math.max(10, toNumber(topupAmount, 50));
+
+  async function handleCardBrickSubmit(brickData: CardBrickSubmission) {
+    setNotice(null);
+    setSubmitting(true);
+    try {
+      if (checkoutTab === "plan") {
+        await billingApi.subscribe({
+          plan_slug: selectedPlan,
+          ...brickData,
+        });
+        setNotice({
+          kind: "emerald",
+          text: "Assinatura confirmada via Mercado Pago! Seu plano está ativo e o bônus de 50% em créditos de IA (1º cadastro) foi aplicado.",
+        });
+      } else {
+        await billingApi.topupLlm({
+          amount_brl: checkoutAmount,
+          ...brickData,
+        });
+        setNotice({
+          kind: "emerald",
+          text: `Recarga de ${formatBRL(checkoutAmount)} em créditos de IA aprovada com sucesso.`,
+        });
+      }
+      await Promise.all([onRefresh(), loadBillingData()]);
+    } catch (err) {
+      setNotice({
+        kind: "crimson",
+        text: err instanceof ApiError ? err.detail : "Não foi possível processar o pagamento.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSandboxCardSubmit(e: React.FormEvent) {
     e.preventDefault();
     setNotice(null);
     const cleanedCard = cardNumber.replace(/\D/g, "");
@@ -137,7 +234,78 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
     }
   }
 
-  const activePlanObj = plans.find((p) => p.slug === selectedPlan) || plans[1] || plans[0];
+  async function handleGeneratePix(e: React.FormEvent) {
+    e.preventDefault();
+    setNotice(null);
+    setSubmitting(true);
+    setCopiedPix(false);
+    try {
+      const cleanedDoc = pixCpf.replace(/\D/g, "") || undefined;
+      const docType = cleanedDoc ? (cleanedDoc.length > 11 ? "CNPJ" : "CPF") : undefined;
+      const res =
+        checkoutTab === "plan"
+          ? await billingApi.pixSubscribe({
+              plan_slug: selectedPlan,
+              payer_doc_type: docType,
+              payer_doc_number: cleanedDoc,
+            })
+          : await billingApi.pixTopupLlm({
+              amount_brl: Number(topupAmount),
+              payer_doc_type: docType,
+              payer_doc_number: cleanedDoc,
+            });
+      setActivePix(res);
+      await loadBillingData();
+    } catch (err) {
+      setNotice({
+        kind: "crimson",
+        text: err instanceof ApiError ? err.detail : "Não foi possível gerar o QR Code Pix.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleCopyPixCode() {
+    if (!activePix?.pix.qr_code) return;
+    try {
+      await navigator.clipboard.writeText(activePix.pix.qr_code);
+      setCopiedPix(true);
+      window.setTimeout(() => setCopiedPix(false), 2500);
+    } catch {
+      setNotice({ kind: "crimson", text: "Não foi possível copiar automaticamente. Copie o código manualmente." });
+    }
+  }
+
+  async function handleSimulatePixApprove() {
+    if (!activePix) return;
+    setSubmitting(true);
+    setNotice(null);
+    try {
+      const res = await billingApi.simulatePixApprove(activePix.transaction.id);
+      setActivePix((prev) => (prev ? { ...prev, transaction: res.transaction } : null));
+      setNotice({
+        kind: "emerald",
+        text:
+          res.transaction.kind === "subscription"
+            ? "Pix aprovado (Sandbox)! Assinatura ativada e bônus inicial de 50% aplicado."
+            : `Recarga Pix de ${formatBRL(res.transaction.amount_brl)} aprovada (Sandbox)!`,
+      });
+      await Promise.all([onRefresh(), loadBillingData()]);
+    } catch (err) {
+      setNotice({
+        kind: "crimson",
+        text: err instanceof ApiError ? err.detail : "Falha ao simular aprovação Pix.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const cardBrickActive = Boolean(
+    billingConfig?.card_brick_enabled && billingConfig.mercado_pago_public_key
+  );
+  const sandboxFallbackActive = Boolean(billingConfig?.sandbox_mode && !cardBrickActive);
 
   return (
     <div className="subview-scroll">
@@ -145,8 +313,8 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
         <div>
           <h1 className="subview-title">Planos, Assinatura &amp; Créditos de IA</h1>
           <p className="subview-sub">
-            Gerencie sua assinatura mensal via Mercado Pago, acompanhe seu bônus de 50% em IA e
-            consulte o extrato transparente de consumo.
+            Gerencie sua assinatura mensal via Mercado Pago (Pix ou Cartão), acompanhe seu bônus de
+            50% em IA e consulte o extrato transparente de consumo.
           </p>
         </div>
 
@@ -194,6 +362,8 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
                       • {profile.subscription.card_brand || "Cartão"} ••••
                       {profile.subscription.card_last4}
                     </span>
+                  ) : profile.subscription.card_brand ? (
+                    <span className="mono"> • {profile.subscription.card_brand}</span>
                   ) : null}
                 </div>
                 {profile.subscription.current_period_end ? (
@@ -233,7 +403,7 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
           </div>
         </div>
 
-        {/* Checkout Card (Mercado Pago) */}
+        {/* Checkout Card (Mercado Pago: Pix + Card Payment Brick) */}
         <section className="panel">
           <div
             style={{
@@ -246,9 +416,19 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
             }}
           >
             <div>
-              <h2 className="panel__title">Checkout Seguro (Cartão de Crédito • Mercado Pago)</h2>
-              <p className="panel__desc" style={{ marginBottom: 0 }}>
-                Assine ou altere seu plano, ou faça uma recarga avulsa de créditos de IA.
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <h2 className="panel__title" style={{ margin: 0 }}>
+                  Checkout Seguro • Mercado Pago
+                </h2>
+                {cardBrickActive ? (
+                  <span className="badge badge--emerald">Checkout Oficial</span>
+                ) : billingConfig?.sandbox_mode ? (
+                  <span className="badge badge--amber">Modo Simulador Sandbox</span>
+                ) : null}
+              </div>
+              <p className="panel__desc" style={{ marginBottom: 0, marginTop: 4 }}>
+                Assine ou altere seu plano, ou faça uma recarga avulsa de créditos de IA via Pix ou
+                Cartão de Crédito.
               </p>
             </div>
             <div className="inline-actions">
@@ -256,7 +436,10 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
                 type="button"
                 id="billing-tab-plan"
                 className={`btn btn--sm ${checkoutTab === "plan" ? "btn--dark" : "btn--secondary"}`}
-                onClick={() => setCheckoutTab("plan")}
+                onClick={() => {
+                  setCheckoutTab("plan");
+                  setActivePix(null);
+                }}
               >
                 Assinar Plano (50% Bônus IA)
               </button>
@@ -264,14 +447,18 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
                 type="button"
                 id="billing-tab-topup"
                 className={`btn btn--sm ${checkoutTab === "topup" ? "btn--dark" : "btn--secondary"}`}
-                onClick={() => setCheckoutTab("topup")}
+                onClick={() => {
+                  setCheckoutTab("topup");
+                  setActivePix(null);
+                }}
               >
                 Recarga de Créditos IA
               </button>
             </div>
           </div>
 
-          <form onSubmit={handleCheckoutSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            {/* Step 1: Plan or Topup Amount Selection */}
             {checkoutTab === "plan" ? (
               <div className="lp-plans-grid">
                 {plans.map((plan) => {
@@ -280,7 +467,10 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
                     <button
                       key={plan.slug}
                       type="button"
-                      onClick={() => setSelectedPlan(plan.slug)}
+                      onClick={() => {
+                        setSelectedPlan(plan.slug);
+                        setActivePix(null);
+                      }}
                       style={{
                         textAlign: "left",
                         padding: 16,
@@ -329,7 +519,10 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
                       key={val}
                       type="button"
                       className={`btn btn--sm ${topupAmount === val ? "btn--primary" : "btn--secondary"}`}
-                      onClick={() => setTopupAmount(val)}
+                      onClick={() => {
+                        setTopupAmount(val);
+                        setActivePix(null);
+                      }}
                     >
                       R$ {val}
                     </button>
@@ -343,140 +536,414 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
                   step="0.01"
                   className="input mono"
                   value={topupAmount}
-                  onChange={(e) => setTopupAmount(e.target.value)}
+                  onChange={(e) => {
+                    setTopupAmount(e.target.value);
+                    setActivePix(null);
+                  }}
                   required
                 />
               </div>
             )}
 
-            <div className="two-col">
-              <div className="field">
-                <label className="field__label" htmlFor="card-number">
-                  Número do Cartão
-                </label>
-                <input
-                  id="card-number"
-                  className="input mono"
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  placeholder="4111 1111 1111 1111"
-                  value={cardNumber}
-                  onChange={(e) => setCardNumber(e.target.value)}
-                />
-              </div>
-
-              <div className="field">
-                <label className="field__label" htmlFor="card-holder">
-                  Nome impresso no cartão
-                </label>
-                <input
-                  id="card-holder"
-                  className="input"
-                  type="text"
-                  required
-                  placeholder="MARIANA SOUZA"
-                  value={cardHolder}
-                  onChange={(e) => setCardHolder(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-                gap: 12,
-              }}
-            >
-              <div className="field">
-                <label className="field__label" htmlFor="card-exp-month">
-                  Mês (MM)
-                </label>
-                <input
-                  id="card-exp-month"
-                  className="input mono"
-                  type="number"
-                  min={1}
-                  max={12}
-                  required
-                  value={expMonth}
-                  onChange={(e) => setExpMonth(e.target.value)}
-                />
-              </div>
-
-              <div className="field">
-                <label className="field__label" htmlFor="card-exp-year">
-                  Ano (AAAA)
-                </label>
-                <input
-                  id="card-exp-year"
-                  className="input mono"
-                  type="number"
-                  min={2025}
-                  max={2045}
-                  required
-                  value={expYear}
-                  onChange={(e) => setExpYear(e.target.value)}
-                />
-              </div>
-
-              <div className="field">
-                <label className="field__label" htmlFor="card-cvv">
-                  CVV
-                </label>
-                <input
-                  id="card-cvv"
-                  className="input mono"
-                  type="password"
-                  minLength={3}
-                  maxLength={4}
-                  required
-                  placeholder="123"
-                  value={cvv}
-                  onChange={(e) => setCvv(e.target.value)}
-                />
-              </div>
-
-              {checkoutTab === "plan" ? (
-                <div className="field">
-                  <label className="field__label" htmlFor="card-cpf">
-                    CPF (opcional)
-                  </label>
-                  <input
-                    id="card-cpf"
-                    className="input mono"
-                    type="text"
-                    placeholder="000.000.000-00"
-                    value={cpf}
-                    onChange={(e) => setCpf(e.target.value)}
-                  />
-                </div>
-              ) : null}
-            </div>
-
-            <div className="inline-actions" style={{ justifyContent: "space-between" }}>
-              <span style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
-                {checkoutTab === "plan" && activePlanObj
-                  ? `Total: ${formatBRL(activePlanObj.price_brl)}/mês • Bônus inicial de ${formatBRL(
-                      activePlanObj.initial_llm_credit_brl
-                    )} em IA.`
-                  : `Total da recarga avulsa: ${formatBRL(Number(topupAmount) || 0)}`}
-              </span>
+            {/* Step 2: Payment Method Selector (Pix vs Card) */}
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button
-                type="submit"
-                id="billing-submit-btn"
-                className="btn btn--primary"
-                disabled={submitting}
+                type="button"
+                id="billing-method-pix"
+                className={`btn btn--sm ${paymentMethod === "pix" ? "btn--primary" : "btn--secondary"}`}
+                onClick={() => setPaymentMethod("pix")}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
               >
-                {submitting
-                  ? "Processando pagamento..."
-                  : checkoutTab === "plan"
-                  ? "Confirmar Assinatura"
-                  : "Confirmar Recarga"}
+                <QrCode size={15} />
+                Pix (Aprovação Instantânea)
+              </button>
+              <button
+                type="button"
+                id="billing-method-card"
+                className={`btn btn--sm ${paymentMethod === "card" ? "btn--primary" : "btn--secondary"}`}
+                onClick={() => setPaymentMethod("card")}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                <CreditCard size={15} />
+                Cartão de Crédito
               </button>
             </div>
-          </form>
+
+            {/* Step 3A: Pix Checkout */}
+            {paymentMethod === "pix" ? (
+              <div
+                style={{
+                  padding: 18,
+                  borderRadius: 12,
+                  border: "1px solid var(--border-hairline)",
+                  backgroundColor: "var(--bg-canvas)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 14,
+                }}
+              >
+                {!activePix ? (
+                  <form onSubmit={handleGeneratePix} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                    <div className="field" style={{ maxWidth: 300 }}>
+                      <label className="field__label" htmlFor="pix-cpf">
+                        CPF ou CNPJ do pagador (recomendado para Pix)
+                      </label>
+                      <input
+                        id="pix-cpf"
+                        className="input mono"
+                        type="text"
+                        placeholder="000.000.000-00"
+                        value={pixCpf}
+                        onChange={(e) => setPixCpf(e.target.value)}
+                      />
+                    </div>
+                    <div className="inline-actions" style={{ justifyContent: "space-between" }}>
+                      <span style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                        {checkoutTab === "plan" && activePlanObj
+                          ? `Total via Pix: ${formatBRL(activePlanObj.price_brl)} • Bônus inicial de ${formatBRL(
+                              activePlanObj.initial_llm_credit_brl
+                            )} em IA.`
+                          : `Total da recarga via Pix: ${formatBRL(checkoutAmount)}`}
+                      </span>
+                      <button
+                        type="submit"
+                        id="billing-pix-generate-btn"
+                        className="btn btn--primary"
+                        disabled={submitting}
+                        style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                      >
+                        <QrCode size={15} />
+                        {submitting ? "Gerando Pix..." : "Gerar QR Code Pix"}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        {activePix.transaction.status === "approved" ? (
+                          <CheckCircle2 size={18} color="#3FB950" />
+                        ) : (
+                          <Loader2 size={16} className="spin" color="#58A6FF" />
+                        )}
+                        <strong style={{ fontSize: 14.5 }}>
+                          {activePix.transaction.status === "approved"
+                            ? "Pagamento Pix confirmado!"
+                            : "Aguardando pagamento Pix..."}
+                        </strong>
+                      </div>
+                      <span className="mono" style={{ fontSize: 13.5, fontWeight: 700 }}>
+                        {formatBRL(activePix.transaction.amount_brl)}
+                      </span>
+                    </div>
+
+                    {activePix.transaction.status === "pending" ? (
+                      <>
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: 18,
+                            alignItems: "center",
+                          }}
+                        >
+                          {activePix.pix.qr_code_base64 ? (
+                            <div
+                              style={{
+                                backgroundColor: "#FFFFFF",
+                                padding: 10,
+                                borderRadius: 10,
+                                width: 184,
+                                height: 184,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={`data:image/png;base64,${activePix.pix.qr_code_base64}`}
+                                alt="QR Code Pix Mercado Pago"
+                                style={{ width: 164, height: 164 }}
+                              />
+                            </div>
+                          ) : (
+                            <div
+                              style={{
+                                width: 164,
+                                height: 164,
+                                borderRadius: 10,
+                                border: "1px dashed var(--border-hairline)",
+                                display: "flex",
+                                flexDirection: "column",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: 8,
+                                color: "var(--ink-muted)",
+                                fontSize: 12,
+                                textAlign: "center",
+                                padding: 12,
+                              }}
+                            >
+                              <QrCode size={42} color="#3FB950" />
+                              <span>QR Code Pix (Sandbox)</span>
+                            </div>
+                          )}
+
+                          <div style={{ flex: 1, minWidth: 240, display: "flex", flexDirection: "column", gap: 10 }}>
+                            <div style={{ fontSize: 13, color: "var(--ink-secondary)" }}>
+                              Escaneie o QR Code no aplicativo do seu banco ou copie o código{" "}
+                              <strong>Pix Copia e Cola</strong> abaixo. A liberação acontece
+                              automaticamente em segundos.
+                            </div>
+
+                            {activePix.pix.qr_code ? (
+                              <div style={{ display: "flex", gap: 8 }}>
+                                <input
+                                  type="text"
+                                  readOnly
+                                  className="input mono"
+                                  value={activePix.pix.qr_code}
+                                  style={{ fontSize: 12 }}
+                                />
+                                <button
+                                  type="button"
+                                  className="btn btn--secondary btn--sm"
+                                  onClick={handleCopyPixCode}
+                                  style={{ whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 5 }}
+                                >
+                                  {copiedPix ? <Check size={14} color="#3FB950" /> : <Copy size={14} />}
+                                  {copiedPix ? "Copiado" : "Copiar"}
+                                </button>
+                              </div>
+                            ) : null}
+
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                              {activePix.pix.sandbox ? (
+                                <button
+                                  type="button"
+                                  id="billing-pix-sandbox-approve-btn"
+                                  className="btn btn--primary btn--sm"
+                                  disabled={submitting}
+                                  onClick={handleSimulatePixApprove}
+                                >
+                                  {submitting
+                                    ? "Confirmando..."
+                                    : "Simular aprovação Pix (Sandbox)"}
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                className="btn btn--secondary btn--sm"
+                                onClick={() => setActivePix(null)}
+                              >
+                                Gerar novo Pix
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div>
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                          onClick={() => setActivePix(null)}
+                        >
+                          Fazer novo pagamento
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : cardBrickActive && billingConfig?.mercado_pago_public_key ? (
+              /* Step 3B (Production/Test MP keys): Official Mercado Pago Card Payment Brick */
+              <div
+                style={{
+                  padding: 18,
+                  borderRadius: 12,
+                  border: "1px solid var(--border-hairline)",
+                  backgroundColor: "var(--bg-canvas)",
+                }}
+              >
+                <MercadoPagoCardBrick
+                  publicKey={billingConfig.mercado_pago_public_key}
+                  amount={checkoutAmount}
+                  payerEmail={profile.email}
+                  submitLabel={
+                    checkoutTab === "plan" ? "Confirmar Assinatura" : "Confirmar Recarga"
+                  }
+                  onSubmitToken={handleCardBrickSubmit}
+                  onError={(msg) => setNotice({ kind: "crimson", text: msg })}
+                />
+              </div>
+            ) : sandboxFallbackActive ? (
+              /* Step 3C (Local Sandbox without MP keys): Sandbox Card Form */
+              <form onSubmit={handleSandboxCardSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: 12.5,
+                    color: "var(--ink-secondary)",
+                  }}
+                >
+                  <ShieldCheck size={15} color="#D29922" />
+                  <span>
+                    Simulador Sandbox local ativo (sem chave Mercado Pago). Quando configurar{" "}
+                    <code>MERCADO_PAGO_PUBLIC_KEY</code>, este formulário é substituído
+                    automaticamente pelo <strong>Card Payment Brick oficial</strong>.
+                  </span>
+                </div>
+
+                <div className="two-col">
+                  <div className="field">
+                    <label className="field__label" htmlFor="card-number">
+                      Número do Cartão (Sandbox)
+                    </label>
+                    <input
+                      id="card-number"
+                      className="input mono"
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      placeholder="4532 0151 1283 0366"
+                      value={cardNumber}
+                      onChange={(e) => setCardNumber(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label className="field__label" htmlFor="card-holder">
+                      Nome impresso no cartão
+                    </label>
+                    <input
+                      id="card-holder"
+                      className="input"
+                      type="text"
+                      required
+                      placeholder="MARIANA SOUZA"
+                      value={cardHolder}
+                      onChange={(e) => setCardHolder(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+                    gap: 12,
+                  }}
+                >
+                  <div className="field">
+                    <label className="field__label" htmlFor="card-exp-month">
+                      Mês (MM)
+                    </label>
+                    <input
+                      id="card-exp-month"
+                      className="input mono"
+                      type="number"
+                      min={1}
+                      max={12}
+                      required
+                      value={expMonth}
+                      onChange={(e) => setExpMonth(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label className="field__label" htmlFor="card-exp-year">
+                      Ano (AAAA)
+                    </label>
+                    <input
+                      id="card-exp-year"
+                      className="input mono"
+                      type="number"
+                      min={2025}
+                      max={2045}
+                      required
+                      value={expYear}
+                      onChange={(e) => setExpYear(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label className="field__label" htmlFor="card-cvv">
+                      CVV
+                    </label>
+                    <input
+                      id="card-cvv"
+                      className="input mono"
+                      type="password"
+                      minLength={3}
+                      maxLength={4}
+                      required
+                      placeholder="123"
+                      value={cvv}
+                      onChange={(e) => setCvv(e.target.value)}
+                    />
+                  </div>
+
+                  {checkoutTab === "plan" ? (
+                    <div className="field">
+                      <label className="field__label" htmlFor="card-cpf">
+                        CPF (opcional)
+                      </label>
+                      <input
+                        id="card-cpf"
+                        className="input mono"
+                        type="text"
+                        placeholder="000.000.000-00"
+                        value={cpf}
+                        onChange={(e) => setCpf(e.target.value)}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="inline-actions" style={{ justifyContent: "space-between" }}>
+                  <span style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                    {checkoutTab === "plan" && activePlanObj
+                      ? `Total: ${formatBRL(activePlanObj.price_brl)}/mês • Bônus inicial de ${formatBRL(
+                          activePlanObj.initial_llm_credit_brl
+                        )} em IA.`
+                      : `Total da recarga avulsa: ${formatBRL(Number(topupAmount) || 0)}`}
+                  </span>
+                  <button
+                    type="submit"
+                    id="billing-submit-btn"
+                    className="btn btn--primary"
+                    disabled={submitting}
+                  >
+                    {submitting
+                      ? "Processando pagamento..."
+                      : checkoutTab === "plan"
+                      ? "Confirmar Assinatura"
+                      : "Confirmar Recarga"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="alert alert--crimson" style={{ margin: 0 }}>
+                <AlertCircle size={17} />
+                <span>
+                  Checkout por cartão aguardando configuração da Public Key do Mercado Pago. Utilize
+                  Pix ou configure as credenciais no servidor.
+                </span>
+              </div>
+            )}
+          </div>
         </section>
 
         {/* Ledger Table */}
@@ -568,7 +1035,7 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
                     <th>Finalidade</th>
                     <th>Valor</th>
                     <th>Status</th>
-                    <th>Cartão</th>
+                    <th>Método</th>
                     <th>Data</th>
                   </tr>
                 </thead>
@@ -595,7 +1062,9 @@ export function BillingView({ profile, initialPlanSlug, onRefresh }: BillingView
                         </span>
                       </td>
                       <td className="mono">
-                        {tx.card_last4 ? `${tx.card_brand || "Cartão"} ••••${tx.card_last4}` : "—"}
+                        {tx.card_last4
+                          ? `${tx.card_brand || "Cartão"} ••••${tx.card_last4}`
+                          : tx.card_brand || "—"}
                       </td>
                       <td className="mono" style={{ color: "var(--ink-muted)" }}>
                         {formatDateTime(tx.created_at)}

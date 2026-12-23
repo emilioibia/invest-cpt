@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.billing import mercado_pago
 from app.billing.mercado_pago import PaymentError
+from app.config import get_settings
 from app.core.audit import record_audit
 from app.core.deps import get_current_user
 from app.database import get_db
@@ -27,6 +28,8 @@ from app.models import (
 )
 from app.schemas import (
     LlmTopupRequest,
+    PixSubscribeRequest,
+    PixTopupRequest,
     PlanOut,
     SubscribeCardRequest,
     SupportMessageCreate,
@@ -200,6 +203,154 @@ def _serialize_support_ticket(db: Session, ticket: SupportTicket) -> dict[str, A
     }
 
 
+def _apply_transaction_status_change(
+    db: Session,
+    existing_tx: PaymentTransaction,
+    new_status: str,
+    now: datetime,
+) -> Decimal:
+    """Idempotently apply a payment status transition to subscriptions and LLM credits."""
+    bonus_granted = Decimal("0.00")
+    existing_tx.status = new_status
+    user = db.query(User).filter(User.id == existing_tx.user_id).first()
+
+    if existing_tx.kind == "subscription":
+        sub = (
+            db.query(Subscription)
+            .filter(Subscription.mp_payment_id == existing_tx.external_id)
+            .first()
+        )
+        if sub is None and user is not None:
+            sub = (
+                db.query(Subscription)
+                .filter(Subscription.user_id == user.id)
+                .order_by(Subscription.created_at.desc())
+                .first()
+            )
+        if sub is not None:
+            sub.payment_status = new_status
+            if new_status == "approved":
+                prior_active = (
+                    db.query(Subscription)
+                    .filter(
+                        Subscription.user_id == sub.user_id,
+                        Subscription.status == "active",
+                        Subscription.id != sub.id,
+                    )
+                    .all()
+                )
+                for old_sub in prior_active:
+                    old_sub.status = "canceled"
+
+                sub.status = "active"
+                if sub.current_period_start is None:
+                    sub.current_period_start = now
+                    sub.current_period_end = now + timedelta(days=30)
+
+                plan = db.query(Plan).filter(Plan.id == sub.plan_id).first()
+                if plan is not None:
+                    bonus_granted = _grant_initial_50pct_bonus(
+                        db=db,
+                        user_id=sub.user_id,
+                        plan=plan,
+                        reference_id=existing_tx.external_id,
+                    )
+                    if bonus_granted > Decimal("0.00"):
+                        sub.initial_bonus_granted = True
+                    if user is not None:
+                        user.basket_count = min(user.basket_count, plan.max_baskets)
+            elif new_status == "rejected":
+                sub.status = "past_due"
+            elif new_status == "refunded":
+                sub.status = "canceled"
+    elif existing_tx.kind == "llm_topup" and new_status == "approved":
+        already_credited = (
+            db.query(LlmCreditLedger)
+            .filter(
+                LlmCreditLedger.user_id == existing_tx.user_id,
+                LlmCreditLedger.entry_type == "topup",
+                LlmCreditLedger.reference_id == existing_tx.external_id,
+            )
+            .first()
+        )
+        if already_credited is None:
+            _add_llm_credit(
+                db=db,
+                user_id=existing_tx.user_id,
+                amount_brl=Decimal(str(existing_tx.amount_brl)),
+                entry_type="topup",
+                description=f"Recarga de créditos IA confirmada (R$ {existing_tx.amount_brl:.2f})",
+                reference_id=existing_tx.external_id,
+            )
+
+    return bonus_granted
+
+
+def _charge_card_payload(
+    *,
+    payload: SubscribeCardRequest | LlmTopupRequest,
+    amount_brl: Decimal,
+    payer_email: str,
+    description: str,
+    external_reference: str,
+) -> dict[str, Any]:
+    """Route card checkout through PCI-compliant Card Brick token or sandbox simulator."""
+    if payload.card_token:
+        return mercado_pago.charge_tokenized_card(
+            amount_brl=amount_brl,
+            card_token=payload.card_token,
+            payer_email=payload.payer_email or payer_email,
+            description=description,
+            payment_method_id=payload.payment_method_id,
+            issuer_id=str(payload.issuer_id) if payload.issuer_id is not None else None,
+            installments=payload.installments,
+            payer_doc_type=payload.payer_doc_type,
+            payer_doc_number=payload.payer_doc_number,
+            external_reference=external_reference,
+        )
+
+    if (
+        payload.card_number
+        and payload.card_holder_name
+        and payload.expiration_month is not None
+        and payload.expiration_year is not None
+        and payload.security_code
+    ):
+        return mercado_pago.charge_credit_card(
+            amount_brl=amount_brl,
+            card_number=payload.card_number,
+            card_holder_name=payload.card_holder_name,
+            exp_month=payload.expiration_month,
+            exp_year=payload.expiration_year,
+            security_code=payload.security_code,
+            payer_email=payer_email,
+            description=description,
+            payer_doc_number=payload.payer_doc_number,
+        )
+
+    raise PaymentError(
+        "Informe o token do checkout Mercado Pago (Card Payment Brick) ou utilize Pix.",
+        status_code=400,
+    )
+
+
+@router.get("/api/billing/config")
+def get_billing_config():
+    """Public checkout configuration so frontend activates MP Card Brick at runtime."""
+    settings = get_settings()
+    mp_pub = (settings.mercado_pago_public_key or "").strip()
+    mp_tok = (settings.mercado_pago_access_token or "").strip()
+    configured = bool(mp_pub and mp_tok)
+    return {
+        "mercado_pago_public_key": mp_pub or None,
+        "mercado_pago_configured": configured,
+        "card_brick_enabled": bool(mp_pub),
+        "sandbox_mode": bool(settings.allow_sandbox_payments and not mp_tok),
+        "pix_enabled": True,
+        "webhook_url": mercado_pago.public_webhook_url(),
+    }
+
+
 @router.get("/api/billing/plans", response_model=list[PlanOut])
 def list_plans(db: Session = Depends(get_db)):
     plans = (
@@ -230,16 +381,12 @@ def subscribe_plan(
         )
 
     try:
-        charge = mercado_pago.charge_credit_card(
+        charge = _charge_card_payload(
+            payload=payload,
             amount_brl=Decimal(str(plan.price_brl)),
-            card_number=payload.card_number,
-            card_holder_name=payload.card_holder_name,
-            exp_month=payload.expiration_month,
-            exp_year=payload.expiration_year,
-            security_code=payload.security_code,
             payer_email=current_user.email,
             description=f"Assinatura Bclean Invest — {plan.name}",
-            payer_doc_number=payload.payer_doc_number,
+            external_reference=f"bclean:subscription:{current_user.id}:{plan.slug}",
         )
     except PaymentError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
@@ -257,6 +404,7 @@ def subscribe_plan(
             {
                 "plan_slug": plan.slug,
                 "plan_name": plan.name,
+                "payment_method": charge.get("payment_method", "credit_card"),
                 "status_detail": charge.get("status_detail", ""),
                 "sandbox": bool(charge.get("sandbox", False)),
             }
@@ -294,7 +442,6 @@ def subscribe_plan(
     granted_bonus = Decimal("0.00")
 
     if charge["status"] == "approved":
-        # Mark any prior active subscriptions for this user as canceled so MRR/active count stays accurate
         prior_active = (
             db.query(Subscription)
             .filter(Subscription.user_id == current_user.id, Subscription.status == "active")
@@ -380,15 +527,12 @@ def topup_llm_credits(
 ):
     amount_brl = Decimal(str(payload.amount_brl)).quantize(Decimal("0.01"))
     try:
-        charge = mercado_pago.charge_credit_card(
+        charge = _charge_card_payload(
+            payload=payload,
             amount_brl=amount_brl,
-            card_number=payload.card_number,
-            card_holder_name=payload.card_holder_name,
-            exp_month=payload.expiration_month,
-            exp_year=payload.expiration_year,
-            security_code=payload.security_code,
             payer_email=current_user.email,
             description=f"Recarga de créditos IA Bclean Invest — R$ {amount_brl:.2f}",
+            external_reference=f"bclean:llm_topup:{current_user.id}",
         )
     except PaymentError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
@@ -404,6 +548,7 @@ def topup_llm_credits(
         card_last4=charge["card_last4"],
         metadata_json=json.dumps(
             {
+                "payment_method": charge.get("payment_method", "credit_card"),
                 "status_detail": charge.get("status_detail", ""),
                 "sandbox": bool(charge.get("sandbox", False)),
             }
@@ -475,13 +620,360 @@ def topup_llm_credits(
     }
 
 
+@router.post("/api/billing/pix/subscribe", status_code=status.HTTP_201_CREATED)
+def pix_subscribe_plan(
+    payload: PixSubscribeRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    plan = (
+        db.query(Plan)
+        .filter(Plan.slug == payload.plan_slug.strip(), Plan.is_active.is_(True))
+        .first()
+    )
+    if not plan:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Plano selecionado não encontrado ou inativo.",
+        )
+
+    amount_brl = Decimal(str(plan.price_brl)).quantize(Decimal("0.01"))
+    try:
+        pix = mercado_pago.create_pix_payment(
+            amount_brl=amount_brl,
+            payer_email=current_user.email,
+            payer_name=current_user.full_name,
+            description=f"Assinatura Bclean Invest — {plan.name}",
+            payer_doc_number=payload.payer_doc_number,
+            payer_doc_type=payload.payer_doc_type,
+            external_reference=f"bclean:subscription:{current_user.id}:{plan.slug}",
+        )
+    except PaymentError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    tx = PaymentTransaction(
+        user_id=current_user.id,
+        kind="subscription",
+        amount_brl=amount_brl,
+        status=pix["status"],
+        provider="mercado_pago",
+        external_id=pix["mp_payment_id"],
+        card_brand="Pix",
+        card_last4=None,
+        metadata_json=json.dumps(
+            {
+                "plan_slug": plan.slug,
+                "plan_name": plan.name,
+                "payment_method": "pix",
+                "status_detail": pix.get("status_detail", ""),
+                "expires_at": pix.get("expires_at"),
+                "sandbox": bool(pix.get("sandbox", False)),
+            }
+        ),
+    )
+    db.add(tx)
+    db.flush()
+
+    sub = Subscription(
+        user_id=current_user.id,
+        plan_id=plan.id,
+        status="pending",
+        payment_status=pix["status"],
+        mp_subscription_id=f"sub_{tx.external_id}",
+        mp_payment_id=tx.external_id,
+        card_brand="Pix",
+        card_last4=None,
+        initial_bonus_granted=False,
+    )
+    db.add(sub)
+    db.commit()
+    db.refresh(tx)
+    db.refresh(sub)
+
+    record_audit(
+        db,
+        action="billing.pix_subscription_created",
+        resource_type="payment_transaction",
+        user_id=current_user.id,
+        actor_role=current_user.role,
+        resource_id=tx.id,
+        ip_address=request.client.host if request.client else None,
+        metadata={
+            "plan_slug": plan.slug,
+            "amount_brl": str(amount_brl),
+            "external_id": tx.external_id,
+            "sandbox": bool(pix.get("sandbox", False)),
+        },
+    )
+
+    return {
+        "subscription": _serialize_subscription(sub, plan),
+        "transaction": _serialize_transaction(tx),
+        "pix": {
+            "qr_code": pix.get("qr_code"),
+            "qr_code_base64": pix.get("qr_code_base64"),
+            "ticket_url": pix.get("ticket_url"),
+            "expires_at": pix.get("expires_at"),
+            "sandbox": bool(pix.get("sandbox", False)),
+        },
+    }
+
+
+@router.post("/api/billing/pix/topup-llm", status_code=status.HTTP_201_CREATED)
+def pix_topup_llm(
+    payload: PixTopupRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    amount_brl = Decimal(str(payload.amount_brl)).quantize(Decimal("0.01"))
+    try:
+        pix = mercado_pago.create_pix_payment(
+            amount_brl=amount_brl,
+            payer_email=current_user.email,
+            payer_name=current_user.full_name,
+            description=f"Recarga de créditos IA Bclean Invest — R$ {amount_brl:.2f}",
+            payer_doc_number=payload.payer_doc_number,
+            payer_doc_type=payload.payer_doc_type,
+            external_reference=f"bclean:llm_topup:{current_user.id}",
+        )
+    except PaymentError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    tx = PaymentTransaction(
+        user_id=current_user.id,
+        kind="llm_topup",
+        amount_brl=amount_brl,
+        status=pix["status"],
+        provider="mercado_pago",
+        external_id=pix["mp_payment_id"],
+        card_brand="Pix",
+        card_last4=None,
+        metadata_json=json.dumps(
+            {
+                "payment_method": "pix",
+                "status_detail": pix.get("status_detail", ""),
+                "expires_at": pix.get("expires_at"),
+                "sandbox": bool(pix.get("sandbox", False)),
+            }
+        ),
+    )
+    db.add(tx)
+    db.commit()
+    db.refresh(tx)
+
+    record_audit(
+        db,
+        action="billing.pix_topup_created",
+        resource_type="payment_transaction",
+        user_id=current_user.id,
+        actor_role=current_user.role,
+        resource_id=tx.id,
+        ip_address=request.client.host if request.client else None,
+        metadata={
+            "amount_brl": str(amount_brl),
+            "external_id": tx.external_id,
+            "sandbox": bool(pix.get("sandbox", False)),
+        },
+    )
+
+    return {
+        "transaction": _serialize_transaction(tx),
+        "pix": {
+            "qr_code": pix.get("qr_code"),
+            "qr_code_base64": pix.get("qr_code_base64"),
+            "ticket_url": pix.get("ticket_url"),
+            "expires_at": pix.get("expires_at"),
+            "sandbox": bool(pix.get("sandbox", False)),
+        },
+    }
+
+
+@router.get("/api/billing/transactions/{tx_id}/status")
+def get_transaction_status(
+    tx_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    tx = (
+        db.query(PaymentTransaction)
+        .filter(
+            PaymentTransaction.id == tx_id,
+            PaymentTransaction.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not tx:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transação não encontrada.")
+
+    # When MP is live and payment is still pending, reconcile directly against MP API
+    settings = get_settings()
+    if (
+        tx.status == "pending"
+        and settings.mercado_pago_access_token
+        and tx.external_id
+        and not tx.external_id.startswith("mp_sandbox_")
+    ):
+        try:
+            remote = mercado_pago.fetch_payment(tx.external_id)
+            if remote["status"] != tx.status:
+                _apply_transaction_status_change(db, tx, remote["status"], utcnow())
+                db.commit()
+                db.refresh(tx)
+        except PaymentError:
+            pass
+
+    return {
+        "transaction": _serialize_transaction(tx),
+        "llm_credit_balance_brl": str(get_llm_balance(db, current_user.id)),
+    }
+
+
+@router.post("/api/billing/transactions/{tx_id}/simulate-pix-approve")
+def simulate_pix_approve(
+    tx_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Sandbox-only helper to confirm a pending Pix payment when MP credentials are not set."""
+    settings = get_settings()
+    if settings.mercado_pago_access_token or not settings.allow_sandbox_payments:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Simulação de Pix disponível apenas em modo sandbox local.",
+        )
+
+    tx = (
+        db.query(PaymentTransaction)
+        .filter(
+            PaymentTransaction.id == tx_id,
+            PaymentTransaction.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not tx:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transação não encontrada.")
+
+    bonus = _apply_transaction_status_change(db, tx, "approved", utcnow())
+    db.commit()
+    db.refresh(tx)
+
+    record_audit(
+        db,
+        action="billing.sandbox_pix_approved",
+        resource_type="payment_transaction",
+        user_id=current_user.id,
+        actor_role=current_user.role,
+        resource_id=tx.id,
+        ip_address=request.client.host if request.client else None,
+        metadata={"external_id": tx.external_id, "llm_credit_granted_brl": str(bonus)},
+    )
+
+    return {
+        "transaction": _serialize_transaction(tx),
+        "llm_credit_granted_brl": str(bonus.quantize(Decimal("0.01"))),
+        "llm_credit_balance_brl": str(get_llm_balance(db, current_user.id)),
+    }
+
+
 @router.post("/api/billing/webhooks/mercado-pago")
 async def mercado_pago_webhook(
     request: Request,
+    x_signature: str | None = Header(default=None, alias="x-signature"),
+    x_request_id: str | None = Header(default=None, alias="x-request-id"),
     x_webhook_signature: str | None = Header(default=None, alias="X-Webhook-Signature"),
     db: Session = Depends(get_db),
 ):
     raw_body = await request.body()
+    now = utcnow()
+
+    # 1. Official Mercado Pago Webhook v1 (x-signature + x-request-id)
+    if x_signature is not None:
+        try:
+            body_data = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Payload de webhook inválido.",
+            ) from exc
+
+        qp = request.query_params
+        body_data_obj = body_data.get("data") if isinstance(body_data, dict) else None
+        data_id = (
+            qp.get("data.id")
+            or qp.get("id")
+            or (str(body_data_obj.get("id")) if isinstance(body_data_obj, dict) and body_data_obj.get("id") is not None else None)
+        )
+
+        if not mercado_pago.verify_official_webhook_signature(x_signature, x_request_id, data_id):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Assinatura oficial do webhook Mercado Pago inválida.",
+            )
+
+        topic = (
+            (body_data.get("type") if isinstance(body_data, dict) else None)
+            or qp.get("type")
+            or qp.get("topic")
+            or ""
+        ).strip().lower()
+        if topic and topic != "payment":
+            return {"received": True, "ignored": True, "type": topic}
+        if not data_id:
+            return {"received": True, "ignored": True, "reason": "missing_data_id"}
+
+        try:
+            mp_payment = mercado_pago.fetch_payment(str(data_id))
+        except PaymentError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+        ext_id = str(mp_payment["mp_payment_id"])
+        new_status = mp_payment["status"]
+        existing_tx = (
+            db.query(PaymentTransaction)
+            .filter(PaymentTransaction.external_id == ext_id)
+            .first()
+        )
+        if existing_tx is None:
+            return {
+                "received": True,
+                "ignored": True,
+                "external_id": ext_id,
+                "reason": "transaction_not_found",
+            }
+
+        bonus_granted = _apply_transaction_status_change(db, existing_tx, new_status, now)
+        db.commit()
+
+        record_audit(
+            db,
+            action="billing.webhook_processed",
+            resource_type="payment_transaction",
+            user_id=existing_tx.user_id,
+            actor_role="system",
+            resource_id=existing_tx.id,
+            ip_address=request.client.host if request.client else None,
+            metadata={
+                "external_id": ext_id,
+                "status": new_status,
+                "source": "mercado_pago_official",
+                "x_request_id": x_request_id,
+                "llm_credit_granted_brl": str(bonus_granted),
+            },
+        )
+
+        return {
+            "received": True,
+            "external_id": ext_id,
+            "status": new_status,
+            "idempotent_replay": True,
+            "llm_credit_granted_brl": str(bonus_granted.quantize(Decimal("0.01"))),
+            "llm_credit_balance_brl": str(get_llm_balance(db, existing_tx.user_id)),
+        }
+
+    # 2. Legacy/Sandbox webhook format (X-Webhook-Signature over raw body)
     if not mercado_pago.verify_webhook_signature(raw_body, x_webhook_signature):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -497,7 +989,6 @@ async def mercado_pago_webhook(
             detail="Payload de webhook inválido.",
         ) from exc
 
-    now = utcnow()
     bonus_granted = Decimal("0.00")
     existing_tx = (
         db.query(PaymentTransaction)
@@ -507,78 +998,7 @@ async def mercado_pago_webhook(
     idempotent_replay = existing_tx is not None
 
     if existing_tx is not None:
-        existing_tx.status = payload.status
-        user = db.query(User).filter(User.id == existing_tx.user_id).first()
-
-        if existing_tx.kind == "subscription":
-            sub = (
-                db.query(Subscription)
-                .filter(Subscription.mp_payment_id == payload.external_id)
-                .first()
-            )
-            if sub is None and user is not None:
-                sub = (
-                    db.query(Subscription)
-                    .filter(Subscription.user_id == user.id)
-                    .order_by(Subscription.created_at.desc())
-                    .first()
-                )
-            if sub is not None:
-                sub.payment_status = payload.status
-                if payload.status == "approved":
-                    prior_active = (
-                        db.query(Subscription)
-                        .filter(
-                            Subscription.user_id == sub.user_id,
-                            Subscription.status == "active",
-                            Subscription.id != sub.id,
-                        )
-                        .all()
-                    )
-                    for old_sub in prior_active:
-                        old_sub.status = "canceled"
-
-                    sub.status = "active"
-                    if sub.current_period_start is None:
-                        sub.current_period_start = now
-                        sub.current_period_end = now + timedelta(days=30)
-
-                    plan = db.query(Plan).filter(Plan.id == sub.plan_id).first()
-                    if plan is not None:
-                        bonus_granted = _grant_initial_50pct_bonus(
-                            db=db,
-                            user_id=sub.user_id,
-                            plan=plan,
-                            reference_id=payload.external_id,
-                        )
-                        if bonus_granted > Decimal("0.00"):
-                            sub.initial_bonus_granted = True
-                        if user is not None:
-                            user.basket_count = min(user.basket_count, plan.max_baskets)
-                elif payload.status == "rejected":
-                    sub.status = "past_due"
-                elif payload.status == "refunded":
-                    sub.status = "canceled"
-        elif existing_tx.kind == "llm_topup" and payload.status == "approved":
-            already_credited = (
-                db.query(LlmCreditLedger)
-                .filter(
-                    LlmCreditLedger.user_id == existing_tx.user_id,
-                    LlmCreditLedger.entry_type == "topup",
-                    LlmCreditLedger.reference_id == payload.external_id,
-                )
-                .first()
-            )
-            if already_credited is None:
-                _add_llm_credit(
-                    db=db,
-                    user_id=existing_tx.user_id,
-                    amount_brl=Decimal(str(existing_tx.amount_brl)),
-                    entry_type="topup",
-                    description=f"Recarga de créditos IA confirmada via webhook (R$ {existing_tx.amount_brl:.2f})",
-                    reference_id=payload.external_id,
-                )
-
+        bonus_granted = _apply_transaction_status_change(db, existing_tx, payload.status, now)
         tx_id = existing_tx.id
         target_user_id = existing_tx.user_id
     else:

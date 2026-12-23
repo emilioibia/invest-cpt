@@ -93,21 +93,50 @@ class PlanOut(BaseModel):
 
 class SubscribeCardRequest(BaseModel):
     plan_slug: str
-    card_number: str = Field(min_length=13, max_length=19)
-    card_holder_name: str = Field(min_length=2, max_length=120)
-    expiration_month: int = Field(ge=1, le=12)
-    expiration_year: int = Field(ge=2025, le=2045)
-    security_code: str = Field(min_length=3, max_length=4)
+    # Preferred PCI-SAQ-A tokenized fields from Mercado Pago Card Payment Brick
+    card_token: str | None = Field(default=None, min_length=8, max_length=128)
+    payment_method_id: str | None = Field(default=None, max_length=40)
+    issuer_id: str | int | None = None
+    installments: int = Field(default=1, ge=1, le=12)
+    payer_email: str | None = Field(default=None, max_length=255)
+    payer_doc_type: str | None = Field(default=None, max_length=10)
     payer_doc_number: str | None = Field(default=None, max_length=20)
+    # Legacy sandbox-only fields (rejected when Mercado Pago is active)
+    card_number: str | None = Field(default=None, min_length=13, max_length=19)
+    card_holder_name: str | None = Field(default=None, min_length=2, max_length=120)
+    expiration_month: int | None = Field(default=None, ge=1, le=12)
+    expiration_year: int | None = Field(default=None, ge=2025, le=2045)
+    security_code: str | None = Field(default=None, min_length=3, max_length=4)
 
 
 class LlmTopupRequest(BaseModel):
     amount_brl: Decimal = Field(ge=Decimal("10.00"), le=Decimal("5000.00"))
-    card_number: str = Field(min_length=13, max_length=19)
-    card_holder_name: str = Field(min_length=2, max_length=120)
-    expiration_month: int = Field(ge=1, le=12)
-    expiration_year: int = Field(ge=2025, le=2045)
-    security_code: str = Field(min_length=3, max_length=4)
+    # Preferred PCI-SAQ-A tokenized fields from Mercado Pago Card Payment Brick
+    card_token: str | None = Field(default=None, min_length=8, max_length=128)
+    payment_method_id: str | None = Field(default=None, max_length=40)
+    issuer_id: str | int | None = None
+    installments: int = Field(default=1, ge=1, le=12)
+    payer_email: str | None = Field(default=None, max_length=255)
+    payer_doc_type: str | None = Field(default=None, max_length=10)
+    payer_doc_number: str | None = Field(default=None, max_length=20)
+    # Legacy sandbox-only fields (rejected when Mercado Pago is active)
+    card_number: str | None = Field(default=None, min_length=13, max_length=19)
+    card_holder_name: str | None = Field(default=None, min_length=2, max_length=120)
+    expiration_month: int | None = Field(default=None, ge=1, le=12)
+    expiration_year: int | None = Field(default=None, ge=2025, le=2045)
+    security_code: str | None = Field(default=None, min_length=3, max_length=4)
+
+
+class PixSubscribeRequest(BaseModel):
+    plan_slug: str
+    payer_doc_type: str | None = Field(default=None, max_length=10)
+    payer_doc_number: str | None = Field(default=None, max_length=20)
+
+
+class PixTopupRequest(BaseModel):
+    amount_brl: Decimal = Field(ge=Decimal("10.00"), le=Decimal("5000.00"))
+    payer_doc_type: str | None = Field(default=None, max_length=10)
+    payer_doc_number: str | None = Field(default=None, max_length=20)
 
 
 class SupportTicketCreate(BaseModel):

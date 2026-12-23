@@ -764,35 +764,97 @@ export const tradingApi = {
   },
 };
 
+export interface BillingConfig {
+  mercado_pago_public_key: string | null;
+  mercado_pago_configured: boolean;
+  card_brick_enabled: boolean;
+  sandbox_mode: boolean;
+  pix_enabled: boolean;
+  webhook_url: string | null;
+}
+
+export interface PixPaymentData {
+  qr_code: string | null;
+  qr_code_base64: string | null;
+  ticket_url: string | null;
+  expires_at: string | null;
+  sandbox: boolean;
+}
+
+export interface PixChargeResponse {
+  subscription?: Record<string, unknown>;
+  transaction: PaymentTransaction;
+  pix: PixPaymentData;
+}
+
+export interface CardCheckoutPayload {
+  card_token?: string;
+  payment_method_id?: string;
+  issuer_id?: string | number;
+  installments?: number;
+  payer_email?: string;
+  payer_doc_type?: string;
+  payer_doc_number?: string;
+  // Legacy sandbox-only fields
+  card_number?: string;
+  card_holder_name?: string;
+  expiration_month?: number;
+  expiration_year?: number;
+  security_code?: string;
+}
+
 export const billingApi = {
+  config() {
+    return apiFetch<BillingConfig>("/api/billing/config", { authMode: "none" });
+  },
   plans() {
     return apiFetch<Plan[]>("/api/billing/plans", { authMode: "none" });
   },
-  subscribe(payload: {
-    plan_slug: string;
-    card_number: string;
-    card_holder_name: string;
-    expiration_month: number;
-    expiration_year: number;
-    security_code: string;
-    payer_doc_number?: string;
-  }) {
+  subscribe(payload: { plan_slug: string } & CardCheckoutPayload) {
     return apiFetch<Record<string, unknown>>("/api/billing/subscribe", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
-  topupLlm(payload: {
-    amount_brl: number;
-    card_number: string;
-    card_holder_name: string;
-    expiration_month: number;
-    expiration_year: number;
-    security_code: string;
-  }) {
+  topupLlm(payload: { amount_brl: number } & CardCheckoutPayload) {
     return apiFetch<Record<string, unknown>>("/api/billing/topup-llm", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  },
+  pixSubscribe(payload: {
+    plan_slug: string;
+    payer_doc_type?: string;
+    payer_doc_number?: string;
+  }) {
+    return apiFetch<PixChargeResponse>("/api/billing/pix/subscribe", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  pixTopupLlm(payload: {
+    amount_brl: number;
+    payer_doc_type?: string;
+    payer_doc_number?: string;
+  }) {
+    return apiFetch<PixChargeResponse>("/api/billing/pix/topup-llm", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  transactionStatus(txId: string) {
+    return apiFetch<{
+      transaction: PaymentTransaction;
+      llm_credit_balance_brl: string;
+    }>(`/api/billing/transactions/${encodeURIComponent(txId)}/status`);
+  },
+  simulatePixApprove(txId: string) {
+    return apiFetch<{
+      transaction: PaymentTransaction;
+      llm_credit_granted_brl: string;
+      llm_credit_balance_brl: string;
+    }>(`/api/billing/transactions/${encodeURIComponent(txId)}/simulate-pix-approve`, {
+      method: "POST",
     });
   },
   transactions() {
