@@ -79,3 +79,99 @@ def test_auth_register_login_and_vault_tenant_isolation(client, db_session):
     assert me.status_code == 200
     assert me.json()["order_authorized"] is False
     assert me.json()["trading_mode"] == "paper"
+
+
+def test_password_recovery_email_flow_single_use_and_anti_enumeration(client, db_session, monkeypatch):
+    from datetime import timedelta
+    from urllib.parse import parse_qs, urlparse
+    from app.core import mailer
+    from app.models import PasswordResetToken, utcnow
+
+    sent_emails: list[dict] = []
+
+    def _fake_send(to_email: str, full_name: str, reset_url: str, ttl_minutes: int) -> bool:
+        sent_emails.append({"to": to_email, "name": full_name, "url": reset_url, "ttl": ttl_minutes})
+        return True
+
+    monkeypatch.setattr(mailer, "send_password_reset_email", _fake_send)
+
+    # Register user
+    reg = client.post(
+        "/api/auth/register",
+        json={"email": "recover@example.com", "full_name": "Clara Mendes", "password": "OldPassword!123"},
+    )
+    assert reg.status_code == 201
+
+    # Unknown email still returns generic 200 (anti-enumeration) and sends NO email
+    unknown = client.post("/api/auth/forgot-password", json={"email": "doesnotexist@example.com"})
+    assert unknown.status_code == 200
+    assert len(sent_emails) == 0
+
+    # Valid email triggers reset email
+    req = client.post("/api/auth/forgot-password", json={"email": "recover@example.com"})
+    assert req.status_code == 200
+    assert len(sent_emails) == 1
+    assert sent_emails[0]["to"] == "recover@example.com"
+
+    # Extract raw token from reset URL
+    parsed = urlparse(sent_emails[0]["url"])
+    qs = parse_qs(parsed.query)
+    assert qs.get("mode") == ["reset"]
+    raw_token = qs["token"][0]
+    assert len(raw_token) >= 32
+
+    # Token is stored ONLY as SHA-256 hash in DB (never plaintext)
+    row = db_session.query(PasswordResetToken).first()
+    assert row is not None
+    assert row.token_hash != raw_token
+    assert len(row.token_hash) == 64
+
+    # Invalid token fails with 400
+    bad = client.post(
+        "/api/auth/reset-password",
+        json={"token": "invalid-token-1234567890", "new_password": "NewPassword!456"},
+    )
+    assert bad.status_code == 400
+
+    # Valid reset updates password
+    ok = client.post(
+        "/api/auth/reset-password",
+        json={"token": raw_token, "new_password": "NewPassword!456"},
+    )
+    assert ok.status_code == 200, ok.text
+
+    # Reusing the same token must fail (single-use)
+    replay = client.post(
+        "/api/auth/reset-password",
+        json={"token": raw_token, "new_password": "AnotherPassword!789"},
+    )
+    assert replay.status_code == 400
+
+    # Old password no longer works; new password works
+    old_login = client.post(
+        "/api/auth/login",
+        json={"email": "recover@example.com", "password": "OldPassword!123"},
+    )
+    assert old_login.status_code == 401
+
+    new_login = client.post(
+        "/api/auth/login",
+        json={"email": "recover@example.com", "password": "NewPassword!456"},
+    )
+    assert new_login.status_code == 200
+
+    # Expired token fails with 400
+    req2 = client.post("/api/auth/forgot-password", json={"email": "recover@example.com"})
+    assert req2.status_code == 200
+    assert len(sent_emails) == 2
+    raw_token2 = parse_qs(urlparse(sent_emails[1]["url"]).query)["token"][0]
+    latest_row = db_session.query(PasswordResetToken).order_by(PasswordResetToken.created_at.desc()).first()
+    latest_row.expires_at = utcnow() - timedelta(minutes=1)
+    db_session.commit()
+
+    exp = client.post(
+        "/api/auth/reset-password",
+        json={"token": raw_token2, "new_password": "ExpiredTry!999"},
+    )
+    assert exp.status_code == 400
+

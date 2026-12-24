@@ -1,20 +1,27 @@
+from datetime import timedelta, timezone
 from decimal import Decimal
+import hashlib
 import json
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
+from app.core import mailer
 from app.core.audit import record_audit
 from app.core.bootstrap import init_paper_balances
 from app.core.deps import get_current_user
 from app.core.security import create_access_token, hash_password, verify_password
 from app.core.vault import delete_user_secret, list_user_secrets_metadata, store_user_secret
 from app.database import get_db
-from app.models import LlmCreditLedger, Plan, Subscription, User, utcnow
+from app.models import LlmCreditLedger, PasswordResetToken, Plan, Subscription, User, utcnow
 from app.schemas import (
+    ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
+    ResetPasswordRequest,
     SubscriptionSummary,
     TokenResponse,
     UserPreferencesUpdate,
@@ -141,6 +148,161 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 
     token = create_access_token(user.id, user.role)
     return TokenResponse(access_token=token, role=user.role, user_id=user.id)
+
+
+def _hash_reset_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.strip().encode("utf-8")).hexdigest()
+
+
+@router.post("/api/auth/forgot-password")
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Request a password reset email (always returns generic 200 to prevent enumeration)."""
+    generic_response = {
+        "message": (
+            "Se este e-mail estiver cadastrado, enviaremos um link para redefinir sua senha "
+            "em instantes. Verifique também sua caixa de spam."
+        )
+    }
+
+    email = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == email).first()
+    if not user or not user.is_active:
+        return generic_response
+
+    now = utcnow()
+    window_start = now - timedelta(minutes=15)
+    recent_count = (
+        db.query(func.count(PasswordResetToken.id))
+        .filter(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.created_at >= window_start,
+        )
+        .scalar()
+        or 0
+    )
+    if recent_count >= 3:
+        return generic_response
+
+    # Invalidate prior unused tokens for this user
+    prior_unused = (
+        db.query(PasswordResetToken)
+        .filter(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .all()
+    )
+    for row in prior_unused:
+        row.used_at = now
+
+    settings = get_settings()
+    ttl_minutes = max(5, min(int(settings.password_reset_ttl_minutes or 30), 120))
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = _hash_reset_token(raw_token)
+    ip_address = request.client.host if request.client else None
+
+    reset_row = PasswordResetToken(
+        user_id=user.id,
+        token_hash=token_hash,
+        expires_at=now + timedelta(minutes=ttl_minutes),
+        requested_ip=ip_address,
+    )
+    db.add(reset_row)
+    db.commit()
+
+    base_url = (settings.frontend_url or "https://bclean.ia.br").strip().rstrip("/")
+    reset_url = f"{base_url}/auth?mode=reset&token={raw_token}"
+    delivered = mailer.send_password_reset_email(
+        to_email=user.email,
+        full_name=user.full_name,
+        reset_url=reset_url,
+        ttl_minutes=ttl_minutes,
+    )
+
+    record_audit(
+        db,
+        action="auth.password_reset_requested",
+        resource_type="user",
+        user_id=user.id,
+        actor_role=user.role,
+        resource_id=user.id,
+        ip_address=ip_address,
+        metadata={"delivered": delivered, "ttl_minutes": ttl_minutes},
+    )
+
+    return generic_response
+
+
+@router.post("/api/auth/reset-password")
+def reset_password(
+    payload: ResetPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Consume a single-use password reset token and update the user's password."""
+    token_hash = _hash_reset_token(payload.token)
+    reset_row = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.token_hash == token_hash)
+        .first()
+    )
+
+    now = utcnow()
+    if reset_row is None or reset_row.used_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Link de recuperação inválido ou já utilizado. Solicite um novo link.",
+        )
+
+    expires_at = reset_row.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Este link de recuperação expirou. Solicite um novo link.",
+        )
+
+    user = db.query(User).filter(User.id == reset_row.user_id).first()
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Conta não encontrada ou inativa.",
+        )
+
+    user.password_hash = hash_password(payload.new_password)
+    reset_row.used_at = now
+
+    # Mark any other unused tokens for this user as used
+    other_unused = (
+        db.query(PasswordResetToken)
+        .filter(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.id != reset_row.id,
+        )
+        .all()
+    )
+    for row in other_unused:
+        row.used_at = now
+
+    db.commit()
+
+    record_audit(
+        db,
+        action="auth.password_reset_completed",
+        resource_type="user",
+        user_id=user.id,
+        actor_role=user.role,
+        resource_id=user.id,
+        ip_address=request.client.host if request.client else None,
+    )
+
+    return {"message": "Senha redefinida com sucesso! Você já pode entrar com sua nova senha."}
 
 
 @router.get("/api/auth/me", response_model=UserProfileOut)

@@ -33,6 +33,18 @@ class Settings(BaseSettings):
     admin_bootstrap_email: str = "admin@cleanbinvest.com"
     admin_bootstrap_password: str = "CleanAdmin!2026"
 
+    # Transactional email (Resend HTTP API or SMTP for password recovery)
+    resend_api_key: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
+    smtp_use_ssl: bool = False
+    smtp_from_email: str = "no-reply@bclean.ia.br"
+    smtp_from_name: str = "Bclean Invest"
+    password_reset_ttl_minutes: int = 30
+
     frontend_url: str = "http://localhost:3000"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://admin.localhost:3000"
 

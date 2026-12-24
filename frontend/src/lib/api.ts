@@ -635,6 +635,20 @@ export const authApi = {
       body: JSON.stringify(payload),
     });
   },
+  forgotPassword(payload: { email: string }) {
+    return apiFetch<{ message: string }>("/api/auth/forgot-password", {
+      method: "POST",
+      authMode: "none",
+      body: JSON.stringify(payload),
+    });
+  },
+  resetPassword(payload: { token: string; new_password: string }) {
+    return apiFetch<{ message: string }>("/api/auth/reset-password", {
+      method: "POST",
+      authMode: "none",
+      body: JSON.stringify(payload),
+    });
+  },
   me(authMode: "client" | "admin" = "client") {
     return apiFetch<UserProfile>("/api/auth/me", { authMode });
   },
